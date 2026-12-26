@@ -112,7 +112,7 @@ def adjudicate(c, p, network, legacy=False, strict=False):
                     "4.1 Room" if "room" in name or "icu" in name else "4.2 Linked fee"
                 ) + f" × {cap}/{rate}"
         elif not re.search(
-            "pharmacy|medicine|implant|consumable|diagnostic|lab|investigation|dialysis|chemotherapy|endoscop|lithotripsy|tonsillectomy|procedure",
+            "pharmacy|medicine|implant|consumable|diagnostic|lab|investigation|cataract surgery|dialysis|chemotherapy|endoscop|lithotripsy|tonsillectomy|procedure",
             name,
         ):
             hold.append("Verify coverage of " + label)

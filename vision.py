@@ -39,6 +39,8 @@ def ocr(a):
         )
     api = local.api
     h, w = a.shape
+    if min(h, w) < 20 or max(h, w) > 10 * min(h, w):
+        raise ValueError("Unsupported scan dimensions")
     x, y, b, d = cv2.boundingRect((a > 190).astype("uint8"))
     if b > w * 0.55 and d > h * 0.55:
         a = a[y : y + d, x : x + b]
@@ -68,6 +70,20 @@ def read_page(a):
 
     text = ocr(a)
     kind = classify(text)
+    rotation = 0
+    if kind == "other":
+        # Try quarter turns only when the upright text has no document anchors.
+        import re
+
+        if not re.search(r"lab|haemoglobin|platelets|creatinine|collected", text, re.I):
+            for k in (1, 3, 2):
+                candidate = ocr(np.ascontiguousarray(np.rot90(a, k)))
+                if classify(candidate) != "other":
+                    rotation = k
+                    text = candidate
+                    kind = classify(text)
+                    a = np.ascontiguousarray(np.rot90(a, k))
+                    break
     if kind == "bill" and sum(n for _, n in charges(text)) != total(text):
         from collections import Counter
         import re
@@ -80,7 +96,7 @@ def read_page(a):
                 charges(text)
             ):
                 if sum(n for _, n in charges(alt)) == total(alt):
-                    return dict(text=alt, type=kind)
+                    return dict(text=alt, type=kind, rotation=rotation)
                 passes.append(alt)
         vote = {}
         for label, value in charges(text):
@@ -96,4 +112,4 @@ def read_page(a):
                     text,
                     flags=re.M,
                 )
-    return dict(text=text, type=kind)
+    return dict(text=text, type=kind, rotation=rotation)

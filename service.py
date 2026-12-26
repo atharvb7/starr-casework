@@ -326,6 +326,8 @@ def scan(j, index):
         raise HTTPException(404)
     raw = original(j, pg["file"])
     a = next(images(raw, only=pg["page"] - 1))
+    for _ in range(pg.get("rotation", 0)):
+        a = cv2.rotate(a, cv2.ROTATE_90_COUNTERCLOCKWISE)
     return cv2.imencode(".jpg", a, [1, 83])[1].tobytes()
 
 

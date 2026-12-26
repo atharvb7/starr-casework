@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, datetime
 from difflib import SequenceMatcher
 
 
@@ -26,19 +26,48 @@ def money(t):
 
 
 def charges(t):
+    """Read just the item table. Allow integer INR, Indian grouping and OCR spaces."""
     out = []
-    for row in t.splitlines():
-        m = re.match(
-            r"^([A-Za-z][A-Za-z &()/.-]+?)\s*[:;]?\s+([\d, ]+[.,]\s*\d{2})\s*\.?$",
+    header = re.search(
+        r"^(?:particulars|description|item name|service name)\b.*$", t, re.I | re.M
+    )
+    table = t[header.end() :] if header else t
+    for row in table.splitlines():
+        if re.match(r"^\s*(?:grand\s+)?total\b", row, re.I):
+            break
+        m = re.fullmatch(
+            r"([A-Za-z][A-Za-z &()/.-]+?)\s*[:;]?\s+(?:(?:INR|Rs\.?|₹)\s*)?(\d[\d, ]*(?:[.,]\s*\d{2})?)\s*\.?",
             row.strip(),
+            re.I,
         )
-        if m and not re.search("total|amount|balance|discount|bill date", m[1], re.I):
+        if m and not re.search(
+            r"^(?:age|bill|invoice|patient|balance|discount|policy|admitted|discharged|date|ip no|amount)\b",
+            m[1],
+            re.I,
+        ):
             out.append((m[1].strip(), money(m[2])))
     return out
 
 
 def total(t):
-    return money(find(r"^(?:grand )?total\s*:?\s*(?:rs\.?|₹)?\s*([\d, .]+)", t))
+    return money(find(r"^(?:grand )?total\b\s*:?\s*(?:inr|rs\.?|₹)?\s*([\d, .]+)", t))
+
+
+def printed_date(label, text):
+    raw = find(r"^(?:" + label + r")\s*:?\s*(\d{1,4}[-./]\d{1,2}[-./]\d{1,4})", text)
+    if not raw:
+        return ""
+    try:
+        return (
+            datetime.strptime(
+                re.sub(r"[./]", "-", raw),
+                "%Y-%m-%d" if len(re.split(r"[./-]", raw)[0]) == 4 else "%d-%m-%Y",
+            )
+            .date()
+            .isoformat()
+        )
+    except ValueError:
+        return raw
 
 
 def norm(s):
@@ -71,8 +100,8 @@ def extract(pages, p):
         ("admission_date", "admission", "Admitted"),
         ("discharge_date", "discharge", "Discharged"),
     ]:
-        x = find(r"Date of " + word + r"\s*:\s*([\d-]+)", s)
-        y = find(alt + r"\s*:\s*([\d-]+)", b)
+        x = printed_date("Date of " + word + "|" + word + " date|" + alt, s)
+        y = printed_date(alt + "|Date of " + word + "|" + word + " date", b)
         if x and y and x != y:
             issues.append("Conflicting " + word + " dates")
         fields[key] = x or y
@@ -128,9 +157,15 @@ def extract(pages, p):
     room = find(r"^Room\s*:(.+)", b)
     rate = money(find(r"([\d, ]+)\s*/\s*day", room))
 
-    number = find(r"Bi.l No\s*[:;]?\s*([\w/-]+)", b)
-    if len({find(r"Bi.l No\s*[:;]?\s*([\w/-]+)", pages[k]["text"]) for k in bills}) > 1:
+    invoice_pattern = r"^(?:Bi.l|Invoice)\s*(?:No\.?|Number|#)\s*[:;]?\s*([\w./-]+)"
+    number = find(invoice_pattern, b)
+    if len({find(invoice_pattern, pages[k]["text"]) for k in bills}) > 1:
         issues.append("Multiple invoices")
+    elif any(
+        charges(pages[k]["text"]) != items or total(pages[k]["text"]) != billed
+        for k in bills[1:]
+    ):
+        issues.append("Conflicting copies of invoice")
     hospital = b.strip().splitlines()[0]
     network = (
         False
