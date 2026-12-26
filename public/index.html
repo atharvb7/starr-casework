@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Casework · Starr Health</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="11" fill="#51dec2" />
+          <path d="M15 7h6v8h8v6h-8v8h-6v-8H7v-6h8z" fill="#103536" />
+          <path
+            d="m12 18 4 4 9-10"
+            fill="none"
+            stroke="white"
+            stroke-width="2.4"
+          /></svg
+        >Casework
+      </div>
+      <span class="org">Starr Health</span><span class="spacer"></span
+      ><span class="environment">Synthetic sandbox</span
+      ><button id="new">＋ New claim</button>
+    </header>
+    <main>
+      <aside>
+        <div class="stack">
+          <div class="row">
+            <h2>Review queue</h2>
+            <span id="count"></span>
+          </div>
+          <input
+            id="search"
+            placeholder="Search name or claim ID"
+            aria-label="Search claims"
+          />
+          <div class="row">
+            <select id="filter" aria-label="Filter queue">
+              <option value="">All claims</option>
+              <option value="query">Needs review</option>
+              <option value="partial">Partial</option>
+              <option value="approve">Approve</option>
+              <option value="reject">Reject</option>
+              <option value="closed">Closed</option></select
+            ><small id="duration"></small>
+          </div>
+        </div>
+        <div id="list"></div>
+        <div class="foot" id="metrics"></div>
+      </aside>
+      <section id="work"><div class="empty">Loading claims…</div></section>
+      <section id="source"></section>
+    </main>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

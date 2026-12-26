@@ -1,0 +1,319 @@
+const $ = (id) => document.getElementById(id),
+  esc = (v) =>
+    String(v ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";"),
+  money = (n) => "₹" + Number(n).toLocaleString("en-IN"),
+  date = (s) =>
+    new Date(s + "T00:00:00").toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }),
+  elapsed = (n) => (n < 60 ? Math.round(n) + "s" : Math.round(n / 60) + "m");
+let keys =
+    JSON.parse(localStorage.getItem("cw-keys") || "null") ||
+    Array.from({ length: 6 }, (_, i) => "demo" + i),
+  cache = {},
+  current = keys[0],
+  tab = 0,
+  page = 0,
+  timer;
+function toast(msg) {
+  $("toast").hidden = false;
+  $("toast").textContent = msg;
+  clearTimeout(timer);
+  timer = setTimeout(() => ($("toast").hidden = true), 4800);
+}
+async function api(path, body) {
+  const r = await fetch("/api/" + path, {
+    cache: "no-store",
+    ...(body instanceof FormData
+      ? { method: "POST", body }
+      : body
+        ? {
+            method: "POST",
+            body: JSON.stringify(body),
+            headers: { "Content-Type": "application/json" },
+          }
+        : {}),
+  });
+  if (!r.ok)
+    throw Error(
+      {
+        413: "Files too large for this host.",
+        422: "Check the amount, reason and required fields.",
+        409: "Confirm the network and claim status first.",
+      }[r.status] || "Could not complete this request. Try again.",
+    );
+  return r.json();
+}
+window.addEventListener("unhandledrejection", (e) => toast(e.reason.message));
+const casepath = () => "cases/" + current;
+const labels = {
+  approve: "Approve",
+  query: "Review",
+  partial: "Partial",
+  reject: "Reject",
+  closed: "Closed",
+};
+function badge(x) {
+  return `<span class="badge ${esc(x)}">${esc(labels[x] || x)}</span>`;
+}
+function list() {
+  let count = 0,
+    done = 0,
+    seconds = 0;
+  $("list").innerHTML =
+    keys
+      .map((k) => {
+        let j = cache[k];
+        if (!j) return "";
+        if (j.closed) {
+          done++;
+          seconds += j.closed - j.created;
+        }
+        let r = j.analysis?.result,
+          f = r?.fields,
+          s = j.status == "ready" ? r.decision : j.status,
+          name = f?.patient_name || j.number;
+        if (
+          ($("filter").value && $("filter").value !== s) ||
+          !(name + " " + j.ref)
+            .toLowerCase()
+            .includes($("search").value.toLowerCase())
+        )
+          return "";
+        count++;
+        return `<button class="case ${k === current ? "active" : ""}" data-key="${esc(k)}"><span class="row"><b>${esc(name)}</b>${badge(s)}</span><span class="row"><small>${esc(j.ref)}</small><strong>${f ? money(f.total_billed) : "—"}</strong></span></button>`;
+      })
+      .join("") || '<div class="empty">No matching claims</div>';
+  $("count").textContent = count;
+  $("duration").textContent = keys.length - done + " open";
+  $("metrics").textContent =
+    done +
+    " closed  ·  " +
+    (done ? elapsed(seconds / done) : "—") +
+    " avg. turnaround";
+}
+$("search").oninput = $("filter").onchange = list;
+$("list").onclick = (e) => {
+  let b = e.target.closest("[data-key]");
+  if (b) {
+    current = b.dataset.key;
+    tab = page = 0;
+    $("source").classList.remove("open");
+    render();
+    $("work").scrollTop = 0;
+  }
+};
+async function load(k) {
+  const job = await api("cases/" + k);
+  cache[k] = job;
+  if (["processing", "queued"].includes(job.status))
+    setTimeout(() => load(k), 3000);
+  list();
+  if (k === current) render();
+}
+function render() {
+  list();
+  let j = cache[current],
+    a = j.analysis,
+    p = j.policy;
+  if (!a) {
+    $("work").innerHTML =
+      `<h2>${esc(j.ref)}</h2><div class="empty">${esc(j.stage)}</div>`;
+    $("source").innerHTML = "";
+    return;
+  }
+  let r = a.result,
+    f = r.fields,
+    c = j.claim,
+    closed = j.status == "closed";
+  const field = (label, value, k) =>
+    `<button class="field" data-page="${c.sources[k]}"><small>${label}</small>${esc(value)}</button>`;
+  $("work").innerHTML =
+    `<div class="row"><span class="eyebrow">${esc(j.ref)} &nbsp; · &nbsp; ${r.claim_type === "daycare" ? "Day care" : "Inpatient"}</span>${badge(j.final?.decision || r.decision)}</div>
+ <div class="row"><h1><button class="link" style="font:inherit;color:inherit;letter-spacing:inherit" data-page="${c.sources.patient_name}">${esc(f.patient_name)}</button></h1><button class="mobile link" data-page="${page}">Sources ↗</button></div>
+ <p class="muted" style="margin-top:5px">${esc({ SMART: "Smart Health", FAMILY: "Family Floater", SENIOR: "Senior Care" }[p.Plan])} &nbsp; · &nbsp; ${esc(j.number)} &nbsp; · &nbsp; Age ${a.age}</p>
+ <div class="facts">${field("Hospital", c.hospital, "total_billed")}${field("Diagnosis", f.diagnosis, "diagnosis")}${field("Admitted", date(f.admission_date), "admission_date")}${field("Discharged", date(f.discharge_date), "discharge_date")}</div>
+ <div class="row" style="margin-bottom:16px"><select class="network" id="network" aria-label="Hospital network" ${closed ? "disabled" : ""}><option value="" disabled>Set network</option><option value="true">In network</option><option value="false">Non-network</option></select><small>Policy v${a.version}</small></div>
+ <div class="amounts"><div><button class="field" data-page="${c.sources.total_billed}"><small>Total billed</small><b>${money(f.total_billed)}</b></button></div><div><small>Deductions</small><b>${money(f.total_billed - (j.final?.amount ?? r.payable_amount))}</b></div><div><small>${closed ? "Recorded" : r.decision == "query" ? "Provisional" : "Payable"}</small><b>${money(j.final?.amount ?? r.payable_amount)}</b></div></div>
+ ${r.decision == "query" ? `<div class="warning"><b>Review required</b> · ${esc([...r.fraud_flags, ...a.holds].join(" · ").replaceAll("_", " "))}</div>` : ""}
+ <nav>${["Calculation", "Policy basis", "Audit trail"].map((n, i) => `<button data-tab="${i}" class="${i === tab ? "active" : ""}">${n}</button>`).join("")}</nav><div id="body"></div>
+ <div class="actions">${closed ? `<b>${j.reconciled ? "Core matched" : j.mode === "sample" ? "Training decision saved" : "Decision saved"}</b>${j.mode === "officer" && !j.reconciled ? '<button class="primary" id="sync">Sync to sandbox</button>' : ""}` : `<button id="override">Override</button><button class="primary" id="accept">${{ approve: "Approve", partial: "Approve partial", query: "Send for review", reject: "Record rejection" }[r.decision]} →</button>`}</div>`;
+  $("network").value = j.network == null ? "" : String(j.network);
+  $("network").onchange = (e) => save({ network: e.target.value === "true" });
+  if (!closed) {
+    $("override").onclick = () => action(true);
+    $("accept").onclick = () => action(false);
+  }
+  if ($("sync"))
+    $("sync").onclick = async (e) => {
+      let k = current;
+      e.target.disabled = true;
+      e.target.textContent = "Reconciling…";
+      try {
+        cache[k] = await api(casepath() + "/sync", {});
+        tab = 2;
+      } finally {
+        render();
+      }
+    };
+  content();
+  source();
+}
+async function content() {
+  let j = cache[current],
+    a = j.analysis,
+    r = a.result,
+    b = $("body"),
+    c = j.claim;
+  if (tab === 0)
+    b.innerHTML = `<p class="breakdown">${esc(a.reason)}</p><table><thead><tr><th>Bill item ↗</th><th>Billed</th><th>Allowed</th><th>Payable</th></tr></thead><tbody>${a.lines.map((l) => `<tr data-page="${c.sources.total_billed}"><td>${esc(l.label)}<small>${esc(l.reason)}</small></td><td>${money(l.billed)}</td><td>${money(l.allowed)}</td><td>${money(l.paid)}</td></tr>`).join("")}</tbody></table><div class="note"><div class="row">Allowed after line deductions <b>${money(a.base)}</b></div><div class="row">After plan limits <b>${money(a.limited)}</b></div><div class="row">Co-pay (${a.share}%)<b>−${money(a.limited - r.payable_amount)}</b></div></div><small>Final shares are allocated proportionally across lines. ${c.copies ? c.copies + " repeat bill page(s) ignored." : ""}</small>`;
+  if (tab === 1) {
+    b.innerHTML = "<small>Retrieving policy wording…</small>";
+    let notes = await api(casepath() + "/policy");
+    if (tab !== 1 || cache[current] !== j) return;
+    b.innerHTML =
+      `<p class="breakdown">${esc(j.policy.Plan)} · ${money(j.policy.SumInsured)} insured · Since ${date(j.policy.FirstPolicyStartDate)}</p><small>Reviewed local model notes and source wording. The 2027 amendment takes precedence where applicable.</small>` +
+      Object.entries(notes)
+        .map(
+          ([ref, v]) =>
+            `<div class="note"><b>${ref === "M7" ? "2027 amendment" : "Clause " + ref + " · p. 1"}</b><p>${esc(v.note)}</p><blockquote>${esc(v.quote)}</blockquote></div>`,
+        )
+        .join("");
+  }
+  if (tab === 2)
+    b.innerHTML =
+      `<small>${j.mode == "sample" ? "Simulated case" : "Processing · " + j.seconds + "s"} · ${esc(j.ref)}</small>` +
+      j.audit
+        .map(
+          (e) =>
+            `<div class="note"><small>${new Date(e.at * 1000).toLocaleString("en-IN")}</small><p>${esc(e.message)}</p></div>`,
+        )
+        .join("");
+}
+function source() {
+  let pages = cache[current].pages,
+    p = pages[page];
+  $("source").innerHTML =
+    `<div class="row"><h2>Source documents</h2><button class="link mobile" id="hide">Close ×</button><button class="link" id="zoom">Zoom ＋</button></div><select id="docs" aria-label="Source page">${pages.map((pg, i) => `<option value="${i}">${i + 1} / ${pages.length} &nbsp; · &nbsp; ${{ id: "Member ID", bill: "Final bill", discharge: "Discharge summary", prescription: "Prescription", other: "Other" }[pg.type]} ${pg.file ? " · File " + pg.file + " p." + pg.page : ""}</option>`).join("")}</select>
+ <div class="page" id="paper">${p.image ? `<img alt="Scanned source page" src="data:image/jpeg;base64,${p.image}">` : `<div class="paper"><h2>${esc(p.text.split("\n")[0])}</h2><hr><pre>${esc(p.text.split("\n").slice(1).join("\n"))}</pre><footer>Training document · ${page + 1}</footer></div>`}</div>
+ <div class="evidence"><h3>Ask about this claim</h3><form id="ask"><input required minlength="2" maxlength="220" placeholder="Why was room rent reduced?" aria-label="Claim question"><button>Ask</button></form><div class="answer" id="answer"></div></div>`;
+  $("docs").value = page;
+  $("docs").onchange = (e) => {
+    page = +e.target.value;
+    source();
+  };
+  $("hide").onclick = () => $("source").classList.remove("open");
+  $("zoom").onclick = (e) =>
+    (e.target.textContent = $("paper").classList.toggle("zoom")
+      ? "Fit page"
+      : "Zoom ＋");
+  $("ask").onsubmit = async (e) => {
+    e.preventDefault();
+    let out = $("answer");
+    out.textContent = "Checking sources…";
+    let x = await api(casepath() + "/ask", { question: e.target[0].value });
+    out.textContent = x.method + "\n" + x.answer;
+    out.scrollIntoView({ block: "nearest" });
+  };
+}
+$("work").onclick = (e) => {
+  let el = e.target.closest("[data-page],[data-tab]");
+  if (!el) return;
+  if (el.dataset.tab !== undefined) {
+    tab = +el.dataset.tab;
+    document
+      .querySelectorAll("nav button")
+      .forEach((b) => b.classList.toggle("active", b === el));
+    content();
+  } else {
+    page = +el.dataset.page;
+    source();
+    $("source").classList.add("open");
+    $("source").scrollTop = 0;
+    $("paper").animate(
+      [{ outline: "2px solid #0e927d" }, { outline: "2px solid transparent" }],
+      800,
+    );
+  }
+};
+
+function modal(title, html, submit) {
+  let m = $("modal");
+  m.innerHTML = `<div class="row"><h2>${title}</h2><button class="icon" aria-label="Close">✕</button></div><form>${html}<div role="alert" class="muted"></div></form>`;
+  m.querySelector(".icon").onclick = () => m.close();
+  m.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    let form = e.target;
+    form.querySelector("button").disabled = true;
+    try {
+      await submit(new FormData(form));
+      m.close();
+    } catch (err) {
+      form.querySelector("[role=alert]").textContent = err.message;
+    } finally {
+      form.querySelector("button").disabled = false;
+    }
+  };
+  m.showModal();
+}
+function remember() {
+  localStorage.setItem("cw-keys", JSON.stringify(keys));
+}
+async function save(body) {
+  let k = current,
+    { key, job } = await api(casepath(), body);
+  keys[keys.indexOf(k)] = key;
+  cache[key] = job;
+  remember();
+  if (current === k) {
+    current = key;
+    if (job.closed) tab = 2;
+    render();
+  }
+}
+function action(edit) {
+  let j = cache[current],
+    r = j.analysis.result;
+  if (j.network === null && j.analysis.version === "2027.1")
+    return toast("Set the hospital network before recording a decision.");
+  modal(
+    edit ? "Override recommendation" : "Confirm recommendation",
+    `<p>${esc(r.fields.patient_name)} · ${esc(j.ref)}</p>
+ <label>Decision<select name="decision" ${edit ? "" : "disabled"}>${["approve", "partial", "query", "reject"].map((k) => `<option ${r.decision === k ? "selected" : ""} value="${k}">${labels[k]}</option>`).join("")}</select></label>
+ <label>Amount in INR<input name="amount" type="number" min="0" max="${r.fields.total_billed}" value="${r.payable_amount}" required ${edit ? "" : "readonly"}></label>
+ <label>Reason<textarea name="reason" required minlength="4" maxlength="450" rows="3">${edit ? "" : esc(j.analysis.reason)}</textarea></label>
+ <small>${j.mode == "sample" ? "This training case stays in the demo." : "You can sync to the SOAP sandbox after saving."}</small><button class="primary">Save decision</button>`,
+    (fd) =>
+      save({
+        decision: fd.get("decision") || r.decision,
+        amount: +fd.get("amount"),
+        reason: fd.get("reason"),
+      }),
+  );
+}
+$("new").onclick = () =>
+  modal(
+    "New claim",
+    `<p>Use the synthetic Starr pack only. Do not upload real medical data.</p><label>Policy number<input name="number" placeholder="As printed on member ID" required></label><label>Hospital network<select name="network"><option value="">Read from documents</option><option value="true">In network</option><option value="false">Non-network</option></select></label><label>Claim documents<input name="files" type="file" multiple required accept=".jpg,.jpeg,.png,.pdf"></label><small>Include the final bill and discharge summary. Public demo limit 4 MB combined.</small><button class="primary">Queue claim</button>`,
+    async (fd) => {
+      if (!fd.get("network")) fd.delete("network");
+      let { key } = await api("upload", fd);
+      keys.unshift(key);
+      remember();
+      current = key;
+      page = tab = 0;
+      $("filter").value = $("search").value = "";
+      $("work").innerHTML = "<h2>Claim queued…</h2>";
+      $("source").innerHTML = "";
+      load(key);
+    },
+  );
+Promise.allSettled(keys.map(load)).then(() => {
+  if (!cache[current]) {
+    current = keys.find((k) => cache[k]);
+    if (current) render();
+    else $("work").textContent = "Could not load queue. Please refresh.";
+  }
+});
