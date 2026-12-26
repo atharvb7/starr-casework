@@ -4,7 +4,6 @@ import json
 import os
 import re
 import tempfile
-import time
 from pathlib import Path
 
 from vercel.blob import BlobNotFoundError
@@ -41,9 +40,9 @@ def load(k):
     if not re.fullmatch("[a-f0-9]{32,64}", k):
         return None
     target = k + ".json"
-    # A just-closed case must not revert to the previous CDN snapshot at sync.
+    # Vercel private consistent reads (SDK useCache=false). Random query keys alone can be stale.
     if CLOUD and (sid := os.getenv("PRIVATE_STORE_ID")):
-        target = f"https://{sid}.private.blob.vercel-storage.com/{target}?read={time.time_ns()}"
+        target = f"https://{sid}.private.blob.vercel-storage.com/{target}?cache=0"
     try:
         return json.loads(
             get_blob(target, access="private").body

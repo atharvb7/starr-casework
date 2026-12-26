@@ -46,6 +46,7 @@ class Core:
         if op == "SubmitClaimDecision" and not kw.get("RequestId"):
             raise ValueError("Missing request ID")
         for attempt in range(4):
+            token = None
             try:
                 with self.lock:
                     if not self.token:

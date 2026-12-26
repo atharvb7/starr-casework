@@ -153,3 +153,40 @@ def test_evidence_is_paged_and_unchanged(client):
     assert client.get(path + "/pages/1").content.startswith(b"\xff\xd8")
     assert client.get(path + "/pages/3").status_code == 404
     assert client.get(path + "/files/0").status_code == 404
+
+
+def test_consistent_reads(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("PRIVATE_STORE_ID", "test")
+    monkeypatch.setattr(storage, "CLOUD", True)
+    urls = []
+
+    def read(url, access):
+        assert access == "private"
+        urls.append(url)
+        return SimpleNamespace(body=b'{"status":"closed"}')
+
+    monkeypatch.setattr(storage, "get_blob", read)
+    assert storage.load("a" * 32)["status"] == "closed"
+    assert urls[0].endswith(".json?cache=0")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        dict(network=True, decision="approve"),
+        dict(decision="approve", amount=0),
+        dict(decision="partial", amount=0),
+        dict(decision="reject", amount=400),
+        dict(decision="approve", amount=7000),
+    ],
+)
+def test_inconsistent_actions(client, body):
+    assert (
+        client.post(
+            "/api/cases/demo0", json={**body, "reason": "Check action"}
+        ).status_code
+        == 422
+    )

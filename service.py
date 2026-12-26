@@ -355,6 +355,8 @@ def update(key: str, body: Action):
     j = retrieve(key)
     if j["status"] != "ready":
         raise HTTPException(409)
+    if (body.network is None) == (body.decision is None):
+        raise HTTPException(422, "Choose a network update or a decision")
     if key.startswith("demo"):
         key = secrets.token_hex(16)
     if body.network is not None:
@@ -372,6 +374,15 @@ def update(key: str, body: Action):
         if j["network"] is None and j["analysis"]["version"] == "2027.1":
             raise HTTPException(409)
         override = body.amount != r["payable_amount"] or body.decision != r["decision"]
+        billed = r["fields"]["total_billed"]
+        if override and (
+            (body.decision == "approve" and (not billed or body.amount != billed))
+            or (body.decision == "partial" and not 0 < body.amount < billed)
+        ):
+            raise HTTPException(
+                422,
+                "An approval pays the full bill. A partial payment must be positive and below the bill.",
+            )
         event(
             j,
             ("Override" if override else "Accepted")
@@ -429,6 +440,8 @@ library = json.loads(Path("models/clauses.json").read_text())
 @app.get("/api/cases/{key}/policy")
 def policy(key: str):
     j = retrieve(key)
+    if not j.get("analysis"):
+        raise HTTPException(409, "No recommendation available")
     a = j["analysis"]
     text = a["reason"] + " " + " ".join(x["reason"] for x in a["lines"])
     refs = list(
