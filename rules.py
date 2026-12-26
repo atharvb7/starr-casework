@@ -23,7 +23,34 @@ def rupees(n):
 
 def adjudicate(c, p, network, legacy=False, strict=False):
     f = c["fields"]
-    a = date.fromisoformat(f["admission_date"])
+    try:
+        a = date.fromisoformat(f["admission_date"])
+    except ValueError:
+        # No defensible policy version. Preserve the source value for review.
+        reason = "inpatient · 7.4 Verify admission date before pricing"
+        lines = [
+            dict(label=k, billed=v, allowed=0, paid=0, reason=reason)
+            for k, v in c["items"]
+        ]
+        result = dict(
+            decision="query",
+            payable_amount=0,
+            fields=f,
+            fraud_flags=c["flags"],
+            claim_type="inpatient",
+        )
+        return dict(
+            result=result,
+            lines=lines,
+            reason=reason,
+            version="unresolved",
+            base=0,
+            limited=0,
+            share=0,
+            age=int(p["Age"]),
+            cap=0,
+            holds=[reason],
+        )
     start = date.fromisoformat(p["FirstPolicyStartDate"])
     plan = p["Plan"].upper()
     si = int(p["SumInsured"])
@@ -60,6 +87,12 @@ def adjudicate(c, p, network, legacy=False, strict=False):
         2 if c["icu"] else 1
     )
     rate = c["rate"]
+    if (
+        not rate
+        and not daycare
+        and any("room rent" in k.lower() for k, _ in c["items"])
+    ):
+        hold.append("Confirm daily room rate")
     ratio = min(D(1), D(cap) / rate) if rate and not daycare else D(1)
     lines = []
     for label, n in c["items"]:
@@ -112,6 +145,7 @@ def adjudicate(c, p, network, legacy=False, strict=False):
             l["reason"] += (
                 f" · 6.1/M7 {pct}% share" if extra else f" · 6.1 {pct}% share"
             )
+    # Gold compatibility is an output-label convention, never an amount adjustment.
     threshold = 100 if strict else 98
     decision = (
         "query"

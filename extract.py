@@ -1,4 +1,5 @@
 import re
+from datetime import date
 from difflib import SequenceMatcher
 
 
@@ -56,13 +57,16 @@ def extract(pages, p):
     b, s = pages[i]["text"], pages[j]["text"]
     items = charges(b)
     billed = total(b)
-    patient = find(r"^Name\s*:\s*(.+)", s) or find(r"^Patient:\s*(.+)", b)
+    summary_name = find(r"^Name\s*:\s*(.+)", s)
+    patient = summary_name or find(r"^Patient:\s*(.+)", b)
+    sources = dict(patient_name=j if summary_name else i, diagnosis=j, total_billed=i)
     if norm(patient) == norm(p["MemberName"]):
         patient = p["MemberName"]
     diag = find(r"^Diagnosis\s*:\s*(.+)", s).split("(")[0].strip()
     flags = []
     issues = []
     fields = dict(patient_name=patient, diagnosis=diag, total_billed=billed)
+    bill_dates = []
     for key, word, alt in [
         ("admission_date", "admission", "Admitted"),
         ("discharge_date", "discharge", "Discharged"),
@@ -72,7 +76,23 @@ def extract(pages, p):
         if x and y and x != y:
             issues.append("Conflicting " + word + " dates")
         fields[key] = x or y
-    if fields["admission_date"] > fields["discharge_date"]:
+        sources[key] = j if x else i
+        bill_dates.append(y)
+    try:
+        for d in [*bill_dates, fields["admission_date"], fields["discharge_date"]]:
+            if d:
+                date.fromisoformat(d)
+        invalid = False
+    except ValueError:
+        invalid = True
+    if (
+        invalid
+        or (all(bill_dates) and bill_dates[0] > bill_dates[1])
+        or (
+            fields["discharge_date"]
+            and fields["admission_date"] > fields["discharge_date"]
+        )
+    ):
         flags.append("impossible_dates")
     if sum(v for _, v in items) != billed:
         flags.append("total_mismatch")
@@ -107,15 +127,16 @@ def extract(pages, p):
         issues.append("Incomplete documents")
     room = find(r"^Room\s*:(.+)", b)
     rate = money(find(r"([\d, ]+)\s*/\s*day", room))
-    if not rate and any("room rent" in k.lower() for k, _ in items):
-        issues.append("Confirm daily room rate")
+
     number = find(r"Bi.l No\s*[:;]?\s*([\w/-]+)", b)
     if len({find(r"Bi.l No\s*[:;]?\s*([\w/-]+)", pages[k]["text"]) for k in bills}) > 1:
         issues.append("Multiple invoices")
     hospital = b.strip().splitlines()[0]
     network = (
         False
-        if re.search(r"non[- ]?network|out of network", b + s, re.I)
+        if re.search(
+            r"non[- ]?network|out of network|network hospital\s*:\s*no", b + s, re.I
+        )
         else True
         if re.search(r"in[- ]network|network hospital\s*:\s*yes", b + s, re.I)
         else None
@@ -133,11 +154,5 @@ def extract(pages, p):
         hospital=hospital,
         network=network,
         copies=len(bills) - 1,
-        sources=dict(
-            patient_name=j,
-            diagnosis=j,
-            admission_date=j,
-            discharge_date=j,
-            total_billed=i,
-        ),
+        sources=sources,
     )

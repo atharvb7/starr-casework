@@ -115,3 +115,43 @@ def test_icu():
     c, p = case()
     c["icu"] = True
     assert adjudicate(c, p, True)["result"]["payable_amount"] == 14000
+
+
+def test_birthday_and_co_pay():
+    c, p = case("SMART", age=60, items=[("Pharmacy", 40000)])
+    p["DateOfBirth"] = "1966-01-01"
+    assert adjudicate(c, p, False)["share"] == 25
+    p["DateOfBirth"] = "1966-01-02"
+    assert adjudicate(c, p, False)["share"] == 15
+
+
+def test_compatibility_never_changes_money():
+    c, p = case(items=[("Pharmacy", 9900), ("Gloves", 100)])
+    a, b = [adjudicate(c, p, True, strict=x)["result"] for x in (True, False)]
+    assert a["decision"] == "partial" and b["decision"] == "approve"
+    assert a["payable_amount"] == b["payable_amount"] == 9900
+
+
+def test_invalid_calendar_date():
+    from demo import sample
+    from extract import extract
+
+    p, pages, net = sample(0)
+    pages[1]["text"] = pages[1]["text"].replace("2027-01-03", "2027-02-31")
+    a = adjudicate(extract(pages, p), p, net)
+    assert (
+        a["version"] == "unresolved"
+        and "impossible_dates" in a["result"]["fraud_flags"]
+    )
+    assert a["result"]["decision"] == "query"
+
+
+def test_repeated_document_and_identity_conflict():
+    from demo import sample
+    from extract import extract
+
+    p, pages, net = sample(0)
+    pages[1]["text"] = pages[1]["text"].replace("62 years", "44 years")
+    c = extract(pages + [pages[0]], p)
+    assert c["flags"] == ["name_age_mismatch"] and c["copies"] == 1
+    assert adjudicate(c, p, net)["result"]["payable_amount"] == 39000
