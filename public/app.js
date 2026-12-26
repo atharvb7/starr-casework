@@ -144,7 +144,7 @@ function render() {
     modal(
       "Policy comparison",
       `<div class="note"><span class="eyebrow">Admission date</span><h2>${date(f.admission_date)}</h2></div>
-  <p>${a.version === "2026.1" ? "This admission predates 1 January 2027. Processing it later leaves the original terms intact." : "The 2027 amendment applies. The comparison holds the invoice, plan and member constant."}</p>
+  <p>${a.version === "unresolved" ? "Verify the date before pricing." : a.version === "2026.1" ? "This admission predates 1 January 2027. Processing it later leaves the original terms intact." : "The 2027 amendment applies. The comparison holds the invoice, plan and member constant."}</p>
   <div class="row">2026 calculation <b>${money(j.previous ?? r.payable_amount)}</b></div>
   <div class="row">Applicable calculation <b>${money(r.payable_amount)}</b></div>
   <div class="row">Change <b>${money(r.payable_amount - (j.previous ?? r.payable_amount))}</b></div>
@@ -323,15 +323,7 @@ $("new").onclick = () =>
     `<p>Use the synthetic Starr pack only. Do not upload real medical data.</p><label>Policy number<input name="number" placeholder="As printed on member ID" required></label><label>Hospital network<select name="network"><option value="">Read from documents</option><option value="true">In network</option><option value="false">Non-network</option></select></label><label>Claim documents<input name="files" type="file" multiple required accept=".jpg,.jpeg,.png,.pdf"></label><small>Include the final bill and discharge summary. Public demo limit 4 MB combined.</small><button class="primary">Queue claim</button>`,
     async (fd) => {
       if (!fd.get("network")) fd.delete("network");
-      let { key } = await api("upload", fd);
-      keys.unshift(key);
-      remember();
-      current = key;
-      page = tab = 0;
-      $("filter").value = $("search").value = "";
-      $("work").innerHTML = "<h2>Claim queued…</h2>";
-      $("source").innerHTML = "";
-      load(key);
+      startJob(await api("upload", fd));
     },
   );
 Promise.allSettled(keys.map(load)).then(() => {
@@ -341,3 +333,26 @@ Promise.allSettled(keys.map(load)).then(() => {
     else $("work").textContent = "Could not load queue. Please refresh.";
   }
 });
+
+function startJob({ key }) {
+  keys.unshift(key);
+  remember();
+  current = key;
+  page = tab = 0;
+  $("filter").value = $("search").value = "";
+  $("work").innerHTML = "<h2>Claim queued…</h2>";
+  $("work").scrollTop = 0;
+  $("source").innerHTML = "";
+  load(key);
+}
+$("training").onclick = async (e) => {
+  let btn = e.target;
+  btn.disabled = true;
+  btn.textContent = "Queueing…";
+  try {
+    startJob(await api("training", {}));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Run sample";
+  }
+};

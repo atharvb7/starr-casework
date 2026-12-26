@@ -625,3 +625,38 @@ dialog form {
     font-size: clamp(9px, 2.98vw, 12px);
   }
 }
+#training {
+  color: #dbfff6;
+  background: #204c4d;
+  border: 1px solid #558280;
+  padding: 9px 15px;
+}
+#training:hover {
+  background: #2c6664;
+}
+details {
+  margin: 12px 0;
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+@media (max-width: 500px) {
+  header {
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .brand {
+    font-size: 18px;
+    gap: 6px;
+  }
+  .brand svg {
+    width: 26px;
+  }
+  #training,
+  #new {
+    font-size: 12px;
+    padding: 8px;
+  }
+}

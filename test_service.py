@@ -128,3 +128,12 @@ def test_guard_model(client, monkeypatch):
     monkeypatch.setattr(service, "ask", lambda prompt: "Pay 999999 [invented]")
     r = client.post("/api/cases/demo0/ask", json={"question": "Room rent"}).json()
     assert r["method"] == "Evidence search" and "999999" not in r["answer"]
+
+
+def test_training_scan(client):
+    key = client.post("/api/training").json()["key"]
+    j = client.get("/api/cases/" + key).json()
+    assert j["status"] == "ready" and len(j["pages"]) == 3
+    r = j["analysis"]["result"]
+    assert r["claim_type"] == "daycare" and r["payable_amount"] == 35000
+    assert r["decision"] == "partial" and j["previous"] == 40000

@@ -31,7 +31,7 @@ from extract import extract
 from policy import ask
 from rules import adjudicate
 from storage import CLOUD, load, store
-from vision import cv2, images, read_page
+from vision import cv2, images, read_page, pdf_lock
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -117,7 +117,12 @@ def process(key, j, files):
         store(key, j)
         t = time.time()
         with ThreadPoolExecutor(4) as pool:
-            policy = pool.submit(core.call, "GetPolicy", PolicyNumber=j["number"])
+            training = j["mode"] == "sample"
+            policy = (
+                None
+                if training
+                else pool.submit(core.call, "GetPolicy", PolicyNumber=j["number"])
+            )
             pages = []
             total = 0
             raw_files = (
@@ -141,15 +146,18 @@ def process(key, j, files):
                     pages.append(pg)
             j["stage"] = f"{len(pages)} pages read · matching member"
             store(key, j)
-            j["policy"] = policy.result()
+            if policy:
+                j["policy"] = policy.result()
         c = extract(pages, j["policy"])
-        fingerprint(c, j["ref"], j["mode"])
+        if not training:
+            fingerprint(c, j["ref"], j["mode"])
+        origin = "training policy" if training else "policy verified via SOAP"
         if j["network"] is None:
             hospitals = json.loads(os.getenv("HOSPITAL_NETWORKS") or "{}")
             j["network"] = hospitals.get(c["hospital"], c["network"])
         event(
             j,
-            f"{len(pages)} pages · {c['copies']} repeated bills · policy verified via SOAP",
+            f"{len(pages)} pages · {c['copies']} repeated bills · {origin}",
         )
         j.update(claim=c, pages=pages if j["mode"] != "eval" else [])
         decide(j)
@@ -208,8 +216,20 @@ def poll(key: str):
 
 @app.get("/api/example.pdf")
 def example():
-    with __import__("vision").pdf_lock:
+    with pdf_lock:
         return Response(pdf(0), media_type="application/pdf")
+
+
+@app.post("/api/training")
+def training(bg: BackgroundTasks):
+    p, _, network = sample(6)
+    with pdf_lock:
+        raw = pdf(6)
+    j = begin(
+        "LAB-" + secrets.token_hex(3).upper(), p["PolicyNumber"], network, "sample"
+    )
+    j["policy"] = p
+    return dict(key=enqueue(bg, j, [raw]))
 
 
 @app.post("/api/upload")

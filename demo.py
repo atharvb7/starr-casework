@@ -65,6 +65,16 @@ def sample(n):
             True,
             67,
         ),
+        (
+            "SENIOR",
+            "Uma Rao",
+            "Harbour Renal Centre",
+            "Chronic kidney disease",
+            "2027-01-01",
+            "2027-01-01",
+            False,
+            68,
+        ),
     ][n]
     start = "2026-05-12" if n == 5 else "2022-03-10"
     p = dict(
@@ -94,6 +104,8 @@ def sample(n):
             ("Pharmacy", 6200),
             ("Diagnostics", 2600),
         ]
+    if n == 6:
+        items = [("Dialysis", 50000), ("Gloves", 2000)]
     room = (
         ""
         if day == end
@@ -120,7 +132,7 @@ Age: {age} years
 Date of admission: {day}
 Date of discharge: {end}
 Diagnosis: {dx}
-Procedure: {["Appendectomy", "Day-care cataract surgery", "Medical management", "Lithotripsy", "Medical management", "Hernia repair"][n]}"""
+Procedure: {["Appendectomy", "Day-care cataract surgery", "Medical management", "Lithotripsy", "Medical management", "Hernia repair", "Day-care dialysis"][n]}"""
     pages = [
         dict(text=bill, type="bill"),
         dict(text=summary, type="discharge"),
