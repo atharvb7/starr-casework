@@ -137,3 +137,19 @@ def test_training_scan(client):
     r = j["analysis"]["result"]
     assert r["claim_type"] == "daycare" and r["payable_amount"] == 35000
     assert r["decision"] == "partial" and j["previous"] == 40000
+
+
+def test_evidence_is_paged_and_unchanged(client):
+    packet = pdf(0)
+    key = client.post(
+        "/api/upload", files={"files": ("example.pdf", packet)}, data={"number": "DEMO"}
+    ).json()["key"]
+    path = "/api/cases/" + key
+    j = client.get(path).json()
+    assert "bundle" not in j and all(
+        p.get("scan") and "image" not in p for p in j["pages"]
+    )
+    assert client.get(path + "/files/1").content == packet
+    assert client.get(path + "/pages/1").content.startswith(b"\xff\xd8")
+    assert client.get(path + "/pages/3").status_code == 404
+    assert client.get(path + "/files/0").status_code == 404

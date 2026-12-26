@@ -9,13 +9,14 @@ cv2.setNumThreads(1)
 pdf_lock = threading.Lock()
 
 
-def images(raw):
+def images(raw, only=None):
     if raw.startswith(b"%PDF"):
         with pdf_lock:
             doc = pymupdf.open(stream=raw, filetype="pdf")
             if len(doc) > 50:
                 raise ValueError("PDF too long")
-        for n in range(len(doc)):
+            selected = range(len(doc)) if only is None else [only]
+        for n in selected:
             with pdf_lock:
                 p = doc[n]
                 pix = p.get_pixmap(
