@@ -22,6 +22,7 @@ def run(folder, live=False):
     decisions = collections.Counter()
     seen = {}
     copies = 0
+    drift = []
     for row in json.loads((folder / "claims_index.json").read_text()):
         ref = row["claim_id"]
         number = row["policy_number"]
@@ -44,6 +45,8 @@ def run(folder, live=False):
         seen[c["bill"]] = ref
         copies += c["copies"]
         r = adjudicate(c, p, True)["result"]
+        if r != adjudicate(c, p, True, legacy=True)["result"]:
+            drift.append(ref)
         results[ref] = (r, adjudicate(c, p, True, strict=True)["result"]["decision"])
         times["policy"].append(u - t)
         times["ocr"].append(v - u)
@@ -78,6 +81,17 @@ def run(folder, live=False):
         "mismatches",
         mismatches,
     )
+    fields = (
+        "patient_name",
+        "admission_date",
+        "discharge_date",
+        "diagnosis",
+        "total_billed",
+    )
+    # One slot per claim and field. Incorrect answers count as both FP and FN.
+    print("Exact field F1", {k: round(scores[k] / len(gold), 4) for k in fields})
+    print("Micro F1", sum(scores[k] for k in fields) / (len(gold) * len(fields)))
+    print("Changed from legacy across", len(results), "cases", drift)
     for k, values in times.items():
         print(
             k,

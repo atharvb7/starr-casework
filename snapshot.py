@@ -22,5 +22,6 @@ def fetch(row):
 
 
 if __name__ == "__main__":
+    Path("data").mkdir(exist_ok=True)
     with ThreadPoolExecutor(3) as pool:
         list(pool.map(fetch, json.load(open(sys.argv[1] + "/claims_index.json"))))
