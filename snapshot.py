@@ -1,6 +1,8 @@
-import json, sys
-from pathlib import Path
+import json
+import sys
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
 from core import core
 
 

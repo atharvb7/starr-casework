@@ -9,6 +9,7 @@ services:
       CORE_URL: ${CORE_URL:-https://d1zpa9eaxy19y4.cloudfront.net/core}
       ENABLE_EVAL: ${ENABLE_EVAL:-0}
       FILE_HOSTS: ${FILE_HOSTS:-}
+      HOSPITAL_NETWORKS: ${HOSPITAL_NETWORKS:-}
       STRICT_DECISIONS: ${STRICT_DECISIONS:-0}
       USE_OLLAMA: ${USE_OLLAMA:-0}
       OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}

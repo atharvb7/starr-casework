@@ -1,7 +1,11 @@
 """SOAP 1.1 client. Only retry writes with a stable request identifier."""
 
-import requests, os, time, threading
+import os
+import threading
+import time
 from xml.etree import ElementTree as ET
+
+import requests
 from defusedxml.ElementTree import fromstring
 
 

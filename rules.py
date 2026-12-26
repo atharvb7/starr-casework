@@ -1,9 +1,11 @@
 """Pure policy calculation. All output amounts in whole INR."""
 
-from datetime import date
-from decimal import Decimal as D, ROUND_HALF_UP
-from dateutil.relativedelta import relativedelta
 import re
+from datetime import date
+from decimal import ROUND_HALF_UP
+from decimal import Decimal as D
+
+from dateutil.relativedelta import relativedelta
 
 CUT = date(2027, 1, 1)
 EXCLUDED = "admission kit|toiletries|attendant charges|documentation charges|gloves|diet charges for attendant|telephone charges|cosmetic charges"

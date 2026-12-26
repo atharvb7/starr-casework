@@ -1,10 +1,15 @@
 """Use approved policy text only. Model output has no route back to calculation."""
 
-import json, re, os, requests, sys
+import json
+import os
+import re
+import sys
 from pathlib import Path
 
+import requests
 
-def ask(prompt):
+
+def ask(prompt, image=None):
     r = requests.post(
         os.getenv("OLLAMA_URL", "http://127.0.0.1:11434") + "/api/chat",
         json=dict(
@@ -12,7 +17,9 @@ def ask(prompt):
             stream=False,
             think=False,
             options={"temperature": 0, "num_predict": 130},
-            messages=[dict(role="user", content=prompt)],
+            messages=[
+                dict(role="user", content=prompt, images=[image] if image else [])
+            ],
         ),
         timeout=70,
     )

@@ -135,11 +135,22 @@ function render() {
  <div class="row"><h1><button class="link" style="font:inherit;color:inherit;letter-spacing:inherit" data-page="${c.sources.patient_name}">${esc(f.patient_name)}</button></h1><button class="mobile link" data-page="${page}">Sources ↗</button></div>
  <p class="muted" style="margin-top:5px">${esc({ SMART: "Smart Health", FAMILY: "Family Floater", SENIOR: "Senior Care" }[p.Plan])} &nbsp; · &nbsp; ${esc(j.number)} &nbsp; · &nbsp; Age ${a.age}</p>
  <div class="facts">${field("Hospital", c.hospital, "total_billed")}${field("Diagnosis", f.diagnosis, "diagnosis")}${field("Admitted", date(f.admission_date), "admission_date")}${field("Discharged", date(f.discharge_date), "discharge_date")}</div>
- <div class="row" style="margin-bottom:16px"><select class="network" id="network" aria-label="Hospital network" ${closed ? "disabled" : ""}><option value="" disabled>Set network</option><option value="true">In network</option><option value="false">Non-network</option></select><small>Policy v${a.version}</small></div>
+ <div class="row" style="margin-bottom:16px"><select class="network" id="network" aria-label="Hospital network" ${closed ? "disabled" : ""}><option value="" disabled>Set network</option><option value="true">In network</option><option value="false">Non-network</option></select><button class="link" id="version">Policy v${a.version} ↗</button></div>
  <div class="amounts"><div><button class="field" data-page="${c.sources.total_billed}"><small>Total billed</small><b>${money(f.total_billed)}</b></button></div><div><small>Deductions</small><b>${money(f.total_billed - (j.final?.amount ?? r.payable_amount))}</b></div><div><small>${closed ? "Recorded" : r.decision == "query" ? "Provisional" : "Payable"}</small><b>${money(j.final?.amount ?? r.payable_amount)}</b></div></div>
  ${r.decision == "query" ? `<div class="warning"><b>Review required</b> · ${esc([...r.fraud_flags, ...a.holds].join(" · ").replaceAll("_", " "))}</div>` : ""}
  <nav>${["Calculation", "Policy basis", "Audit trail"].map((n, i) => `<button data-tab="${i}" class="${i === tab ? "active" : ""}">${n}</button>`).join("")}</nav><div id="body"></div>
  <div class="actions">${closed ? `<b>${j.reconciled ? "Core matched" : j.mode === "sample" ? "Training decision saved" : "Decision saved"}</b>${j.mode === "officer" && !j.reconciled ? '<button class="primary" id="sync">Sync to sandbox</button>' : ""}` : `<button id="override">Override</button><button class="primary" id="accept">${{ approve: "Approve", partial: "Approve partial", query: "Send for review", reject: "Record rejection" }[r.decision]} →</button>`}</div>`;
+  $("version").onclick = () =>
+    modal(
+      "Policy comparison",
+      `<div class="note"><span class="eyebrow">Admission date</span><h2>${date(f.admission_date)}</h2></div>
+  <p>${a.version === "2026.1" ? "This admission predates 1 January 2027. Processing it later leaves the original terms intact." : "The 2027 amendment applies. The comparison holds the invoice, plan and member constant."}</p>
+  <div class="row">2026 calculation <b>${money(j.previous ?? r.payable_amount)}</b></div>
+  <div class="row">Applicable calculation <b>${money(r.payable_amount)}</b></div>
+  <div class="row">Change <b>${money(r.payable_amount - (j.previous ?? r.payable_amount))}</b></div>
+  <p class="muted">${r.claim_type === "daycare" ? "Day care bypasses the room cap and linked deductions. " : ""}${esc(a.reason)}. Amounts for review cases are provisional.</p><button class="primary">Back to claim</button>`,
+      async () => {},
+    );
   $("network").value = j.network == null ? "" : String(j.network);
   $("network").onchange = (e) => save({ network: e.target.value === "true" });
   if (!closed) {
@@ -198,6 +209,7 @@ function source() {
   $("source").innerHTML =
     `<div class="row"><h2>Source documents</h2><button class="link mobile" id="hide">Close ×</button><button class="link" id="zoom">Zoom ＋</button></div><select id="docs" aria-label="Source page">${pages.map((pg, i) => `<option value="${i}">${i + 1} / ${pages.length} &nbsp; · &nbsp; ${{ id: "Member ID", bill: "Final bill", discharge: "Discharge summary", prescription: "Prescription", other: "Other" }[pg.type]} ${pg.file ? " · File " + pg.file + " p." + pg.page : ""}</option>`).join("")}</select>
  <div class="page" id="paper">${p.image ? `<img alt="Scanned source page" src="data:image/jpeg;base64,${p.image}">` : `<div class="paper"><h2>${esc(p.text.split("\n")[0])}</h2><hr><pre>${esc(p.text.split("\n").slice(1).join("\n"))}</pre><footer>Training document · ${page + 1}</footer></div>`}</div>
+ ${p.image ? `<details><summary>OCR transcript</summary><div class="answer">${esc(p.text)}</div>${cache[current].local_vision ? '<button id="read">Read handwriting · Hindi / English</button><div class="answer" id="hand"></div>' : ""}</details>` : ""}
  <div class="evidence"><h3>Ask about this claim</h3><form id="ask"><input required minlength="2" maxlength="220" placeholder="Why was room rent reduced?" aria-label="Claim question"><button>Ask</button></form><div class="answer" id="answer"></div></div>`;
   $("docs").value = page;
   $("docs").onchange = (e) => {
@@ -209,6 +221,18 @@ function source() {
     (e.target.textContent = $("paper").classList.toggle("zoom")
       ? "Fit page"
       : "Zoom ＋");
+  if ($("read"))
+    $("read").onclick = async (e) => {
+      let el = $("hand");
+      el.textContent = "Reading locally…";
+      try {
+        let x = await api(casepath() + "/transcribe/" + page, {});
+        el.textContent =
+          "Unverified transcript · excluded from calculations\n" + x.text;
+      } catch {
+        el.textContent = "Local vision model unavailable.";
+      }
+    };
   $("ask").onsubmit = async (e) => {
     e.preventDefault();
     let out = $("answer");

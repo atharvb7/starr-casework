@@ -1,11 +1,17 @@
 """Blind extraction first. Load labels only at scoring time."""
 
-import json, sys, time, statistics, os, collections
+import collections
+import json
+import os
+import statistics
+import sys
+import time
 from pathlib import Path
-from vision import images, read_page
+
+from core import core
 from extract import extract
 from rules import adjudicate
-from core import core
+from vision import images, read_page
 
 
 def run(folder, live=False):

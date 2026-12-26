@@ -1,7 +1,12 @@
 """Pin HTTPS to a validated public address, preserving TLS name verification."""
 
+import ipaddress
+import os
+import socket
+import time
 from urllib.parse import urlsplit
-import socket, ipaddress, urllib3, time, os
+
+import urllib3
 
 MAX = 12 * 1024 * 1024
 

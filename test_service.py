@@ -1,10 +1,12 @@
-from fastapi.testclient import TestClient
-from service import app
 import pytest
-import storage, service
+from fastapi.testclient import TestClient
+
+import service
+import storage
 from core import Core, matches
-from demo import sample, pdf
+from demo import pdf, sample
 from download import fetch
+from service import app
 
 
 @pytest.fixture
@@ -111,3 +113,18 @@ def test_reconcile():
 def test_block_local(url):
     with pytest.raises(ValueError):
         fetch(url)
+
+
+def test_counterfactual(client):
+    x = client.get("/api/cases/demo0").json()
+    assert x["previous"] == 46800 and x["analysis"]["result"]["payable_amount"] == 39000
+    assert "previous" not in client.get("/api/cases/demo4").json()
+    notes = client.get("/api/cases/demo0/policy").json()
+    assert "not reduced" in notes["4.2"]["quote"] and "M7" in notes
+
+
+def test_guard_model(client, monkeypatch):
+    monkeypatch.setenv("USE_OLLAMA", "1")
+    monkeypatch.setattr(service, "ask", lambda prompt: "Pay 999999 [invented]")
+    r = client.post("/api/cases/demo0/ask", json={"question": "Room rent"}).json()
+    assert r["method"] == "Evidence search" and "999999" not in r["answer"]

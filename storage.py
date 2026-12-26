@@ -1,9 +1,14 @@
 """Random capability keys. One object per claim, isolated from the public queue."""
 
+import json
+import os
+import re
+import tempfile
+import time
 from pathlib import Path
-import os, json, tempfile, re, time
-from vercel.blob.sync import put_blob, get_blob
+
 from vercel.blob import BlobNotFoundError
+from vercel.blob.sync import get_blob, put_blob
 
 CLOUD = bool(os.getenv("VERCEL"))
 ROOT = Path("data/jobs")
