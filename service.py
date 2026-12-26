@@ -1,0 +1,315 @@
+import os, time, secrets, hashlib, base64, uuid
+from concurrent.futures import ThreadPoolExecutor
+from fastapi import (
+    FastAPI,
+    BackgroundTasks,
+    HTTPException,
+    Request,
+    File,
+    UploadFile,
+    Form,
+)
+from pydantic import BaseModel, Field, StrictBool
+from fastapi.staticfiles import StaticFiles
+from core import core
+from extract import extract
+from rules import adjudicate
+from storage import store, load, CLOUD
+from download import fetch, MAX
+from vision import images, read_page, cv2
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.get("/api/health")
+def health():
+    return dict(
+        region=os.getenv("VERCEL_REGION", "local"),
+        eval=os.getenv("ENABLE_EVAL") == "1",
+        storage="private" if CLOUD else "disk",
+    )
+
+
+from demo import sample, pdf
+from fastapi.responses import Response
+from typing import Literal
+
+
+class Input(BaseModel):
+    claim_id: str = Field(pattern=r"^[a-zA-Z0-9_.-]{1,80}$")
+    policy_number: str = Field(pattern=r"^[A-Za-z0-9./_-]{1,64}$")
+    files: list[str] = Field(min_length=1, max_length=50)
+    network: StrictBool
+
+
+def event(j, message):
+    j["audit"].append(dict(at=time.time(), message=message))
+
+
+def begin(ref, number, net, mode):
+    return dict(
+        ref=ref,
+        number=number,
+        network=net,
+        mode=mode,
+        status="queued",
+        stage="Waiting for worker",
+        created=time.time(),
+        audit=[],
+    )
+
+
+def retry(fn, arg):
+    try:
+        return fn(arg)
+    except Exception:
+        time.sleep(0.3)
+        return fn(arg)
+
+
+def fingerprint(c, ref, namespace):
+    if not c["bill"]:
+        return
+    key = hashlib.sha256((namespace + "|" + c["bill"].upper()).encode()).hexdigest()
+    try:
+        store(key, {"first": ref}, once=True)
+    except Exception:
+        other = load(key)
+        if not other:
+            raise
+        if other["first"] != ref:
+            c["flags"].append("duplicate_bill")
+
+
+def decide(j):
+    c = j["claim"]
+    j["analysis"] = adjudicate(
+        c, j["policy"], j["network"], strict=os.getenv("STRICT_DECISIONS") == "1"
+    )
+    j["status"] = "ready"
+    j["stage"] = "Ready for review"
+    a = j["analysis"]
+    event(
+        j,
+        f"Rules {a['version']} · {a['result']['decision']} · INR {a['result']['payable_amount']} · {a['reason']}",
+    )
+
+
+def process(key, j, files):
+    try:
+        j.update(status="processing", stage="Reading pages and checking policy")
+        event(j, j["stage"])
+        store(key, j)
+        t = time.time()
+        with ThreadPoolExecutor(4) as pool:
+            policy = pool.submit(core.call, "GetPolicy", PolicyNumber=j["number"])
+            pages = []
+            total = 0
+            raw_files = (
+                pool.map(lambda url: retry(fetch, url), files)
+                if j["mode"] == "eval"
+                else files
+            )
+            for i, raw in enumerate(raw_files):
+                total += len(raw)
+                if total > 48 * 1024**2:
+                    raise ValueError("Claim too large")
+                for page, a in enumerate(images(raw)):
+                    if len(pages) >= 60:
+                        raise ValueError("Too many pages")
+                    pg = retry(read_page, a)
+                    pg.update(file=i + 1, page=page + 1)
+                    if j["mode"] != "eval":
+                        pg["image"] = base64.b64encode(
+                            cv2.imencode(".jpg", a, [1, 72])[1]
+                        ).decode()
+                    pages.append(pg)
+            j["stage"] = f"{len(pages)} pages read · matching member"
+            store(key, j)
+            j["policy"] = policy.result()
+        c = extract(pages, j["policy"])
+        fingerprint(c, j["ref"], j["mode"])
+        if j["network"] is None:
+            j["network"] = c["network"]
+        event(
+            j,
+            f"{len(pages)} pages · {c['copies']} repeated bills · policy verified via SOAP",
+        )
+        j.update(claim=c, pages=pages if j["mode"] != "eval" else [])
+        decide(j)
+        j["seconds"] = round(time.time() - t, 2)
+    except Exception as e:
+        j.update(
+            status="failed", stage="Check file format, summary, bill and policy number"
+        )
+        event(j, "Processing failed · " + type(e).__name__)
+        print("worker failure", type(e).__name__, flush=True)
+    if j["mode"] == "eval":
+        j = {
+            **{k: j[k] for k in ("mode", "status", "created", "audit")},
+            "result": j.get("analysis", {}).get("result"),
+        }
+    store(key, j)
+
+
+def enqueue(bg, j, files):
+    key = secrets.token_hex(16)
+    event(j, "Claim received")
+    store(key, j)
+    bg.add_task(process, key, j, files)
+    return key
+
+
+def enabled():
+    if os.getenv("ENABLE_EVAL") != "1":
+        raise HTTPException(404)
+
+
+@app.post("/api/eval/claims")
+def hook(body: Input, bg: BackgroundTasks, request: Request):
+    enabled()
+    j = begin(body.claim_id, body.policy_number, body.network, "eval")
+    key = enqueue(bg, j, body.files)
+    origin = os.getenv(
+        "PUBLIC_ORIGIN",
+        "https://starr-casework.vercel.app"
+        if CLOUD
+        else str(request.base_url).rstrip("/"),
+    )
+    return dict(status_url=origin + "/api/eval/claims/" + key)
+
+
+@app.get("/api/eval/claims/{key}")
+def poll(key: str):
+    enabled()
+    j = load(key)
+    if not j or j.get("mode") != "eval":
+        raise HTTPException(404)
+    return dict(status=j["status"], result=j.get("result"))
+
+
+@app.get("/api/example.pdf")
+def example():
+    with __import__("vision").pdf_lock:
+        return Response(pdf(0), media_type="application/pdf")
+
+
+@app.post("/api/upload")
+async def upload(
+    bg: BackgroundTasks,
+    number: str = Form(..., pattern=r"^[A-Za-z0-9./_-]{1,64}$"),
+    files: list[UploadFile] = File(...),
+    network: bool | None = Form(None),
+):
+    if len(files) > 50 or sum(f.size or 0 for f in files) > 48 * 1024**2:
+        raise HTTPException(413)
+    j = begin("CW-" + secrets.token_hex(6).upper(), number, network, "officer")
+    return {"key": enqueue(bg, j, [await f.read(MAX + 1) for f in files])}
+
+
+def retrieve(key):
+    if key in [f"demo{i}" for i in range(6)]:
+        i = int(key[-1])
+        p, pages, net = sample(i)
+        j = begin("CW-240" + str(81 - i), p["PolicyNumber"], net, "sample")
+        j.update(pages=pages, policy=p, claim=extract(pages, p))
+        event(j, "Training case · synthetic documents")
+        decide(j)
+        return j
+    j = load(key)
+    if not j or j.get("mode") not in ("officer", "sample"):
+        raise HTTPException(404)
+    return j
+
+
+@app.get("/api/cases/{key}")
+def get_case(key: str):
+    return retrieve(key)
+
+
+class Action(BaseModel):
+    network: StrictBool | None = None
+    decision: Literal["approve", "partial", "reject", "query"] | None = None
+    amount: int = Field(0, ge=0, le=100000000)
+    reason: str = Field("", max_length=450)
+
+
+@app.post("/api/cases/{key}")
+def update(key: str, body: Action):
+    j = retrieve(key)
+    if j["status"] != "ready":
+        raise HTTPException(409)
+    if key.startswith("demo"):
+        key = secrets.token_hex(16)
+    if body.network is not None:
+        j["network"] = body.network
+        event(j, "Officer set network to " + str(body.network))
+        decide(j)
+    elif body.decision:
+        r = j["analysis"]["result"]
+        if (
+            len(body.reason.strip()) < 4
+            or body.amount > r["fields"]["total_billed"]
+            or (body.decision == "reject" and body.amount)
+        ):
+            raise HTTPException(422)
+        if j["network"] is None and j["analysis"]["version"] == "2027.1":
+            raise HTTPException(409)
+        override = body.amount != r["payable_amount"] or body.decision != r["decision"]
+        event(
+            j,
+            ("Override" if override else "Accepted")
+            + f" · {body.decision} · INR {body.amount} · "
+            + body.reason,
+        )
+        j["final"] = body.model_dump()
+        j["status"] = "closed"
+        j["closed"] = time.time()
+        j["request_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, key))
+    store(key, j)
+    return dict(key=key, job=j)
+
+
+@app.post("/api/cases/{key}/sync")
+def sync(key: str):
+    j = retrieve(key)
+    if j.get("status") != "closed" or j["mode"] != "officer":
+        raise HTTPException(409)
+    if j.get("reconciled"):
+        return j
+    f = j["final"]
+    event(j, "SOAP submission · " + j["request_id"])
+    store(key, j)
+    try:
+        ack = core.call(
+            "SubmitClaimDecision",
+            ClaimId=j["ref"],
+            Decision=f["decision"].upper(),
+            PayableAmount=f["amount"],
+            Remarks=f["reason"],
+            RequestId=j["request_id"],
+        )
+        check = core.call("GetClaimStatus", ClaimId=j["ref"])
+        j["reconciled"] = (
+            bool(ack.get("ReferenceNumber"))
+            and ack["ReferenceNumber"] == check.get("ReferenceNumber")
+            and float(check["PayableAmount"]) == f["amount"]
+            and ack["Status"] == check["Status"]
+        )
+        event(
+            j,
+            "Core "
+            + check["Status"]
+            + " · "
+            + str(check.get("ReferenceNumber"))
+            + " · "
+            + ("matched" if j["reconciled"] else "verify discrepancy"),
+        )
+    except Exception:
+        event(j, "Core unavailable · retry with same request ID")
+    store(key, j)
+    return j
+
+
+if not CLOUD:
+    app.mount("/", StaticFiles(directory="public", html=True))

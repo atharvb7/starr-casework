@@ -1,4 +1,7 @@
-import cv2, numpy as np, pymupdf, tesserocr, threading, os
+import os
+
+os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", "20000000")
+import cv2, numpy as np, pymupdf, tesserocr, threading
 from PIL import Image
 
 local = threading.local()
@@ -65,10 +68,31 @@ def read_page(a):
     text = ocr(a)
     kind = classify(text)
     if kind == "bill" and sum(n for _, n in charges(text)) != total(text):
-        # Accept an alternate pass only with independent agreement on the total.
-        alt = ocr(cv2.GaussianBlur(a, (5, 5), 1))
-        if total(alt) == total(text) > 0 and sum(n for _, n in charges(alt)) == total(
-            alt
-        ):
-            text = alt
+        from collections import Counter
+        import re
+
+        # Confirm a second read or vote by label, without deriving any value from the discrepancy.
+        passes = [text]
+        for sigma in (1, 0.8, 1.4, 0.6):
+            alt = ocr(cv2.GaussianBlur(a, (5, 5), sigma))
+            if total(alt) == total(text) > 0 and len(charges(alt)) == len(
+                charges(text)
+            ):
+                if sum(n for _, n in charges(alt)) == total(alt):
+                    return dict(text=alt, type=kind)
+                passes.append(alt)
+        vote = {}
+        for label, value in charges(text):
+            counts = Counter(dict(charges(t)).get(label) for t in passes)
+            best, n = counts.most_common(1)[0]
+            if best and n > len(passes) / 2 and best != value:
+                vote[label] = best
+        if vote and sum(vote.get(k, v) for k, v in charges(text)) == total(text):
+            for key, n in vote.items():
+                text = re.sub(
+                    r"^" + re.escape(key) + r"\s+[\d, .]+$",
+                    key + f" {n:,}.00",
+                    text,
+                    flags=re.M,
+                )
     return dict(text=text, type=kind)
