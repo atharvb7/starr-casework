@@ -1,12 +1,19 @@
 # Casework · Starr Health
 
-[Open the officer desk](https://starr-casework.vercel.app) · [Deployment audit](docs/JUDGE_AUDIT.md) · [Live API health](https://starr-casework.vercel.app/api/health) · [Architecture and pilot](docs/ROLLOUT.md) · [Research and data audit](docs/RESEARCH.md) · [Changelog](CHANGELOG.md) · [CI](https://github.com/atharvb7/starr-casework/actions)
+[Open the officer desk](https://starr-casework.vercel.app) · [Deployment audit](docs/JUDGE_AUDIT.md) · [Live API health](https://starr-casework.vercel.app/api/health) · [Architecture](ARCHITECTURE.md) · [Pilot](docs/ROLLOUT.md) · [Research and data audit](docs/RESEARCH.md) · [Changelog](CHANGELOG.md) · [CI](https://github.com/atharvb7/starr-casework/actions)
 
 **India AI Open 2026 · Forward Deployed Engineer · Scale**
 
 An officer can trace every proposed rupee to a bill line, check the source page and policy wording, then record a reasoned decision. All public examples are fictional. **Use only synthetic data.**
 
 ![Casework showing the review queue, itemised payment and the source invoice](docs/workbench.png)
+
+## Reviewer checklist
+
+- **Setup** · Copy [.env.example](.env.example) to `.env`, supply sandbox credentials and follow [Run locally](#run-locally). Keep secrets out of Git.
+- **Test logins** · No desk login is required. Training examples need no credentials on the live site. The server uses organizer-provided sandbox credentials for real ingestion. No personal account is needed.
+- **Feature status** · M1 is a proposed pilot. M2–M7 and the flagged evaluation hook are implemented for synthetic use. Live generation and handwriting are optional local features. See [tested scope and gaps](docs/JUDGE_AUDIT.md).
+- **AI usage log** · [Build assistance](#build-disclosure), [runtime boundaries](#where-ai-is-used) and [two corrected model errors](docs/RESEARCH.md).
 
 ## Try it in two minutes
 
