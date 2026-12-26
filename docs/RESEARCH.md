@@ -54,7 +54,7 @@ Queries are investigative leads. A provider can reuse a number, a bill can be co
 1. On CLM006 one OCR configuration changed ₹12,000 to ₹12,090. Smoothing fixed that digit but sometimes broke a different amount. The reader now tries multiple views on an inconsistent bill and accepts a corroborated total or a per-label majority whose sum agrees. It never inserts the difference as an invented fee. CLM008 remains suspicious because the disagreement is visible on the invoice.
 2. A model draft scaled every medical charge under 4.2. Another equated no Family co-pay with zero patient cost. Both overgeneralized. The preparation code explicitly corrects these cases, stores drafts separately and the desk shows the underlying wording. Calculations are independent.
 3. The SOAP sandbox acknowledges a submission as RECORDED and later reports DECIDED. Comparing these strings for equality falsely signalled an error. The adapter now checks a valid transition, identical reference and identical amount. A repeated synthetic request retained its reference.
-4. A stale private object could present a ready claim just after closure. The deployment supplies the private store ID and requests a fresh delivery URL on reads. The demo uses a single officer per record. A transactional version check is still needed for simultaneous reviewers.
+4. A stale private object could present a ready claim just after closure. The deployment supplies the private store ID and bypasses the delivery cache with the private consistent-read option. The demo uses a single officer per record. A transactional version check is still needed for simultaneous reviewers.
 
 ## Evidence limits
 

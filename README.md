@@ -1,6 +1,6 @@
 # Casework · Starr Health
 
-[Open the officer desk](https://starr-casework.vercel.app) · [Live API health](https://starr-casework.vercel.app/api/health) · [Architecture and pilot](docs/ROLLOUT.md) · [Research and data audit](docs/RESEARCH.md) · [Changelog](CHANGELOG.md) · [CI](https://github.com/atharvb7/starr-casework/actions)
+[Open the officer desk](https://starr-casework.vercel.app) · [Deployment audit](docs/JUDGE_AUDIT.md) · [Live API health](https://starr-casework.vercel.app/api/health) · [Architecture and pilot](docs/ROLLOUT.md) · [Research and data audit](docs/RESEARCH.md) · [Changelog](CHANGELOG.md) · [CI](https://github.com/atharvb7/starr-casework/actions)
 
 **India AI Open 2026 · Forward Deployed Engineer · Scale**
 
@@ -35,9 +35,11 @@ Tesseract reads raster pages. Classification and amount parsing use document fea
 
 Local Qwen 3.5 4B interpreted clauses from each one-page wording. The deployed desk retrieves **reviewed, precomputed** notes by plan and applicable clauses, alongside the exact excerpt. This avoids a model call per claim. Two model errors and their corrections are documented in [research](docs/RESEARCH.md). Regenerate drafts with `python policy.py "$PACK/policies"` and review `data/draft.json` before promotion. The M7 note comes from the amendment.
 
-Cloud questions return ranked evidence from the selected claim and its clauses. With Ollama enabled on-prem, a live answer must cite retrieved identifiers and pass a numeric check, otherwise the desk returns snippets. These guards do not guarantee semantic truth. Optional vision transcription appears under a scanned page's **OCR transcript**. Treat handwriting as unverified. English handwriting was spot-checked, Hindi was not benchmarked. Model text has no write path to amounts or SOAP.
+Payment and discrepancy questions read directly from the ledger. Other cloud questions return ranked evidence from the selected claim and its clauses. With Ollama enabled on-prem, a live answer must cite retrieved identifiers and pass a numeric check, otherwise the desk returns snippets. These guards do not guarantee semantic truth. Optional vision transcription appears under a scanned page's **OCR transcript**. Treat handwriting as unverified. English handwriting and a printed Hindi receipt were spot-checked. Handwritten Hindi has not been benchmarked. Model text has no write path to amounts or SOAP.
 
 ## Results · 26 December 2026
+
+[Live verification](docs/JUDGE_AUDIT.md) covers 17 independently authored hook checks, nine failure-path checks, a 40-page review, sandbox reconciliation and the desktop and mobile flows. The local test suite exercises 336 pricing combinations and the pack audit compares 36 clause excerpts with the source PDFs.
 
 The evaluator processed **all 60 claims** in index order. Only the first 20 have labels. The set was used during development, so these are regression scores. Hidden performance is unknown.
 
