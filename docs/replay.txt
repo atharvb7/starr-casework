@@ -1,0 +1,16 @@
+CLM008 ['total_mismatch'] []
+CLM016 ['impossible_dates'] []
+CLM023 ['name_age_mismatch'] []
+CLM032 ['duplicate_bill'] []
+CLM041 ['total_mismatch'] []
+CLM049 ['name_age_mismatch'] []
+CLM056 ['duplicate_bill'] []
+Counter({'bill': 72, 'id': 60, 'discharge': 60, 'prescription': 60, 'other': 34}) Counter({'total_mismatch': 2, 'name_age_mismatch': 2, 'duplicate_bill': 2, 'impossible_dates': 1}) Counter({'partial': 29, 'approve': 15, 'reject': 9, 'query': 7}) copies 12
+matches / 20 Counter({'patient_name': 20, 'diagnosis': 20, 'admission_date': 20, 'decision': 20, 'payable_amount': 20, 'total_billed': 19, 'discharge_date': 19, 'strict': 14}) MAE 0 mismatches [('CLM008', 'total_billed'), ('CLM016', 'discharge_date')]
+Exact field F1 {'patient_name': 1.0, 'admission_date': 1.0, 'discharge_date': 0.95, 'diagnosis': 1.0, 'total_billed': 0.95}
+Micro F1 0.98
+Changed from legacy across 60 cases []
+policy mean/p95 0.00010609648328075612 0.0001616099998500431
+ocr mean/p95 0.860413906383413 1.0988658980004402
+rules_and_parse mean/p95 0.0005443563999203131 0.000638655999864568
+Estimate with INR_PER_HOUR=0 (excludes infrastructure and labor): 0.0
