@@ -1,0 +1,12 @@
+fastapi==0.168.5
+uvicorn==0.58.0
+requests==2.34.2
+python-multipart==0.0.37
+python-dateutil==4.0.0
+defusedxml==0.7.1
+vercel-blob==0.6.6
+opencv-python-headless==5.1.0.95
+numpy==2.5.5
+pillow==13.0.0
+pymupdf==1.26.7
+tesserocr==2.13.0

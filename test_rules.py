@@ -49,6 +49,7 @@ cases = [
         "Cataract",
         case(
             diagnosis="Cataract",
+            rate=0,
             summary="Day care",
             items=[("Surgeon", 30000), ("Pharmacy", 10000)],
         ),

@@ -31,7 +31,7 @@ def images(raw):
 def ocr(a):
     if not hasattr(local, "api"):
         local.api = tesserocr.PyTessBaseAPI(
-            path=os.getenv("TESSDATA", "data"), lang="eng", psm=6
+            path=os.getenv("TESSDATA", "models"), lang="eng", psm=6
         )
     api = local.api
     h, w = a.shape
