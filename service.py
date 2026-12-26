@@ -150,6 +150,11 @@ def process(key, j, files):
                     if j["mode"] != "eval":
                         pg["scan"] = True
                     pages.append(pg)
+                    if j["mode"] == "officer" and len(pages) % 10 == 0:
+                        j["stage"] = (
+                            f"{len(pages)} pages read · file {i + 1} of {len(files)}"
+                        )
+                        store(key, j)
             j["stage"] = f"{len(pages)} pages read · matching member"
             store(key, j)
             if policy:

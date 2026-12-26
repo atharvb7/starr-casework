@@ -2,12 +2,21 @@ const $ = (id) => document.getElementById(id),
   esc = (v) =>
     String(v ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";"),
   money = (n) => "₹" + Number(n).toLocaleString("en-IN"),
-  date = (s) =>
-    new Date(s + "T00:00:00").toLocaleDateString("en-IN", {
+  date = (s) => {
+    if (!s) return "Missing date";
+    const parsed = new Date(s + "T00:00:00Z");
+    if (
+      Number.isNaN(parsed.valueOf()) ||
+      parsed.toISOString().slice(0, 10) !== s
+    )
+      return "Invalid date · " + esc(s);
+    return parsed.toLocaleDateString("en-IN", {
+      timeZone: "UTC",
       day: "numeric",
       month: "short",
       year: "numeric",
-    }),
+    });
+  },
   elapsed = (n) => (n < 60 ? Math.round(n) + "s" : Math.round(n / 60) + "m");
 let keys =
     JSON.parse(localStorage.getItem("cw-keys") || "null") ||
@@ -36,6 +45,10 @@ async function api(path, body) {
           }
         : {}),
   });
+  if (r.status === 422) {
+    const info = await r.json();
+    if (typeof info.detail === "string") throw Error(info.detail);
+  }
   if (!r.ok)
     throw Error(
       {
@@ -105,8 +118,23 @@ $("list").onclick = (e) => {
     $("work").scrollTop = 0;
   }
 };
-async function load(k) {
-  const job = await api("cases/" + k);
+async function load(k, attempt = 0) {
+  let job;
+  try {
+    job = await api("cases/" + k);
+  } catch (err) {
+    if (attempt < 3) {
+      setTimeout(() => load(k, attempt + 1), 1200 * (attempt + 1));
+      return;
+    }
+    if (current === k) {
+      $("work").innerHTML =
+        '<div class="empty">The claim could not be loaded. <button id="again">Retry</button></div>';
+      $("again").onclick = () => load(k);
+    }
+    toast(err.message);
+    return;
+  }
   cache[k] = job;
   if (["processing", "queued"].includes(job.status))
     setTimeout(() => load(k), 3000);
@@ -128,16 +156,28 @@ function render() {
     f = r.fields,
     c = j.claim,
     closed = j.status == "closed";
+  const idPage = j.pages.findIndex((x) => x.type === "id");
+  const summary = c.sources.diagnosis;
+  const invoice = c.sources.total_billed;
+  const evidenceLinks = [
+    ["Bill", invoice],
+    ["Summary", summary],
+    ["ID", idPage],
+  ]
+    .filter(([, n]) => n >= 0)
+    .map(([t, n]) => `<button class="tag" data-page="${n}">${t} ↗</button>`)
+    .join(" ");
+  const lineSum = a.lines.reduce((sum, l) => sum + l.billed, 0);
   const field = (label, value, k) =>
     `<button class="field" data-page="${c.sources[k]}"><small>${label}</small>${esc(value)}</button>`;
   $("work").innerHTML =
     `<div class="row"><span class="eyebrow">${esc(j.ref)} &nbsp; · &nbsp; ${r.claim_type === "daycare" ? "Day care" : "Inpatient"}</span>${badge(j.final?.decision || r.decision)}</div>
  <div class="row"><h1><button class="link" style="font:inherit;color:inherit;letter-spacing:inherit" data-page="${c.sources.patient_name}">${esc(f.patient_name)}</button></h1><button class="mobile link" data-page="${page}">Sources ↗</button></div>
- <p class="muted" style="margin-top:5px">${esc({ SMART: "Smart Health", FAMILY: "Family Floater", SENIOR: "Senior Care" }[p.Plan])} &nbsp; · &nbsp; ${esc(j.number)} &nbsp; · &nbsp; Age ${a.age}</p>
+ <p class="muted" style="margin-top:5px">${esc({ SMART: "Smart Health", FAMILY: "Family Floater", SENIOR: "Senior Care" }[p.Plan])} &nbsp; · &nbsp; ${idPage >= 0 ? `<button class="link" data-page="${idPage}">${esc(j.number)} ↗</button>` : esc(j.number)} &nbsp; · &nbsp; <button class="link" data-page="${summary}">Age ${a.age} ↗</button></p>
  <div class="facts">${field("Hospital", c.hospital, "total_billed")}${field("Diagnosis", f.diagnosis, "diagnosis")}${field("Admitted", date(f.admission_date), "admission_date")}${field("Discharged", date(f.discharge_date), "discharge_date")}</div>
  <div class="row" style="margin-bottom:16px"><select class="network" id="network" aria-label="Hospital network" ${closed ? "disabled" : ""}><option value="" disabled>Set network</option><option value="true">In network</option><option value="false">Non-network</option></select><button class="link" id="version">Policy v${a.version} ↗</button></div>
  <div class="amounts"><div><button class="field" data-page="${c.sources.total_billed}"><small>Total billed</small><b>${money(f.total_billed)}</b></button></div><div><small>Deductions</small><b>${money(f.total_billed - (j.final?.amount ?? r.payable_amount))}</b></div><div><small>${closed ? "Recorded" : r.decision == "query" ? "Provisional" : "Payable"}</small><b>${money(j.final?.amount ?? r.payable_amount)}</b></div></div>
- ${r.decision == "query" ? `<div class="warning"><b>Review required</b> · ${esc([...r.fraud_flags, ...a.holds].join(" · ").replaceAll("_", " "))}</div>` : ""}
+ ${r.decision == "query" ? `<div class="warning"><b>Review required</b> · ${esc([...r.fraud_flags, ...a.holds].join(" · ").replaceAll("_", " "))}${r.fraud_flags.includes("total_mismatch") ? `<p>Line sum ${money(lineSum)} · Printed total ${money(f.total_billed)}</p>` : ""}<p>${evidenceLinks}</p></div>` : ""}
  <nav>${["Calculation", "Policy basis", "Audit trail"].map((n, i) => `<button data-tab="${i}" class="${i === tab ? "active" : ""}">${n}</button>`).join("")}</nav><div id="body"></div>
  <div class="actions">${closed ? `<b>${j.reconciled ? "Core matched" : j.mode === "sample" ? "Training decision saved" : "Decision saved"}</b>${j.mode === "officer" && !j.reconciled ? '<button class="primary" id="sync">Sync to sandbox</button>' : ""}` : `<button id="override">Override</button><button class="primary" id="accept">${{ approve: "Approve", partial: "Approve partial", query: "Send for review", reject: "Record rejection" }[r.decision]} →</button>`}</div>`;
   $("version").onclick = () =>
@@ -152,7 +192,17 @@ function render() {
       async () => {},
     );
   $("network").value = j.network == null ? "" : String(j.network);
-  $("network").onchange = (e) => save({ network: e.target.value === "true" });
+  $("network").onchange = async (e) => {
+    const key = current;
+    for (const id of ["network", "accept", "override"])
+      if ($(id)) $(id).disabled = true;
+    try {
+      await save({ network: e.target.value === "true" });
+    } catch (err) {
+      if (key === current) render();
+      toast(err.message);
+    }
+  };
   if (!closed) {
     $("override").onclick = () => action(true);
     $("accept").onclick = () => action(false);
@@ -164,9 +214,9 @@ function render() {
       e.target.textContent = "Reconciling…";
       try {
         cache[k] = await api(casepath() + "/sync", {});
-        tab = 2;
+        if (current === k) tab = 2;
       } finally {
-        render();
+        if (current === k) render();
       }
     };
   content();
@@ -179,7 +229,7 @@ async function content() {
     b = $("body"),
     c = j.claim;
   if (tab === 0)
-    b.innerHTML = `<p class="breakdown">${esc(a.reason)}</p><table><thead><tr><th>Bill item ↗</th><th>Billed</th><th>Allowed</th><th>Payable</th></tr></thead><tbody>${a.lines.map((l) => `<tr data-page="${c.sources.total_billed}"><td>${esc(l.label)}<small>${esc(l.reason)}</small></td><td>${money(l.billed)}</td><td>${money(l.allowed)}</td><td>${money(l.paid)}</td></tr>`).join("")}</tbody></table><div class="note"><div class="row">Allowed after line deductions <b>${money(a.base)}</b></div><div class="row">After plan limits <b>${money(a.limited)}</b></div><div class="row">Co-pay (${a.share}%)<b>−${money(a.limited - r.payable_amount)}</b></div></div><small>Final shares are allocated proportionally across lines. ${c.copies ? c.copies + " repeat bill page(s) ignored." : ""}</small>`;
+    b.innerHTML = `${j.final ? `<p class="breakdown">Original recommendation · ${money(r.payable_amount)}. Recorded · ${money(j.final.amount)}. The table shows the original calculation.</p>` : ""}<p class="breakdown">${esc(a.reason)}</p><table><thead><tr><th>Bill item ↗</th><th>Billed</th><th>Allowed</th><th>Payable</th></tr></thead><tbody>${a.lines.map((l) => `<tr data-page="${c.sources.total_billed}"><td>${esc(l.label)}<small>${esc(l.reason)}</small></td><td>${money(l.billed)}</td><td>${money(l.allowed)}</td><td>${money(l.paid)}</td></tr>`).join("")}</tbody></table><div class="note"><div class="row">Allowed after line deductions <b>${money(a.base)}</b></div><div class="row">After plan limits <b>${money(a.limited)}</b></div><div class="row">Co-pay (${a.share}%)<b>−${money(a.limited - r.payable_amount)}</b></div></div><small>Final shares are allocated proportionally across lines. ${c.copies ? c.copies + " repeat bill page(s) ignored." : ""}</small>`;
   if (tab === 1) {
     b.innerHTML = "<small>Retrieving policy wording…</small>";
     let notes = await api(casepath() + "/policy");
@@ -316,6 +366,20 @@ function action(edit) {
         reason: fd.get("reason"),
       }),
   );
+  if (edit) {
+    const form = $("modal").querySelector("form");
+    const choice = form.elements.decision,
+      amount = form.elements.amount;
+    choice.onchange = () => {
+      amount.value =
+        choice.value === "reject"
+          ? 0
+          : choice.value === "approve"
+            ? r.fields.total_billed
+            : r.payable_amount;
+      amount.readOnly = ["reject", "approve"].includes(choice.value);
+    };
+  }
 }
 $("new").onclick = () =>
   modal(
@@ -327,7 +391,7 @@ $("new").onclick = () =>
     },
   );
 Promise.allSettled(keys.map(load)).then(() => {
-  if (!cache[current]) {
+  if (!current) {
     current = keys.find((k) => cache[k]);
     if (current) render();
     else $("work").textContent = "Could not load queue. Please refresh.";
