@@ -68,3 +68,12 @@ class Core:
 
 
 core = Core()
+
+
+def matches(ack, check, amount):
+    return bool(ack.get("ReferenceNumber")) and (
+        ack["ReferenceNumber"] == check.get("ReferenceNumber")
+        and float(check["PayableAmount"]) == amount
+        and ack.get("Status") in ("RECORDED", "DECIDED")
+        and check.get("Status") == "DECIDED"
+    )

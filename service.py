@@ -11,7 +11,7 @@ from fastapi import (
 )
 from pydantic import BaseModel, Field, StrictBool
 from fastapi.staticfiles import StaticFiles
-from core import core
+from core import core, matches
 from extract import extract
 from rules import adjudicate
 from storage import store, load, CLOUD
@@ -86,6 +86,10 @@ def decide(j):
     j["analysis"] = adjudicate(
         c, j["policy"], j["network"], strict=os.getenv("STRICT_DECISIONS") == "1"
     )
+    if j["analysis"]["version"] == "2027.1":
+        j["previous"] = adjudicate(c, j["policy"], j["network"], legacy=True)["result"][
+            "payable_amount"
+        ]
     j["status"] = "ready"
     j["stage"] = "Ready for review"
     a = j["analysis"]
@@ -185,6 +189,8 @@ def poll(key: str):
     j = load(key)
     if not j or j.get("mode") != "eval":
         raise HTTPException(404)
+    if j["status"] in ("queued", "processing") and time.time() - j["created"] > 300:
+        return dict(status="failed", result=None)
     return dict(status=j["status"], result=j.get("result"))
 
 
@@ -219,6 +225,8 @@ def retrieve(key):
     j = load(key)
     if not j or j.get("mode") not in ("officer", "sample"):
         raise HTTPException(404)
+    if j["status"] in ("queued", "processing") and time.time() - j["created"] > 300:
+        j.update(status="failed", stage="Worker timed out. Re-submit documents.")
     return j
 
 
@@ -264,6 +272,7 @@ def update(key: str, body: Action):
         )
         j["final"] = body.model_dump()
         j["status"] = "closed"
+        j["stage"] = "Decision recorded"
         j["closed"] = time.time()
         j["request_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, key))
     store(key, j)
@@ -290,12 +299,7 @@ def sync(key: str):
             RequestId=j["request_id"],
         )
         check = core.call("GetClaimStatus", ClaimId=j["ref"])
-        j["reconciled"] = (
-            bool(ack.get("ReferenceNumber"))
-            and ack["ReferenceNumber"] == check.get("ReferenceNumber")
-            and float(check["PayableAmount"]) == f["amount"]
-            and ack["Status"] == check["Status"]
-        )
+        j["reconciled"] = matches(ack, check, f["amount"])
         event(
             j,
             "Core "

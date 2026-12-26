@@ -1,7 +1,7 @@
 """Random capability keys. One object per claim, isolated from the public queue."""
 
 from pathlib import Path
-import os, json, tempfile, re
+import os, json, tempfile, re, time
 from vercel.blob.sync import put_blob, get_blob
 from vercel.blob import BlobNotFoundError
 
@@ -35,9 +35,13 @@ def store(k, x, once=False):
 def load(k):
     if not re.fullmatch("[a-f0-9]{32,64}", k):
         return None
+    target = k + ".json"
+    # A just-closed case must not revert to the previous CDN snapshot at sync.
+    if CLOUD and (sid := os.getenv("PRIVATE_STORE_ID")):
+        target = f"https://{sid}.private.blob.vercel-storage.com/{target}?read={time.time_ns()}"
     try:
         return json.loads(
-            get_blob(k + ".json", access="private").body
+            get_blob(target, access="private").body
             if CLOUD
             else (ROOT / k).read_bytes()
         )
