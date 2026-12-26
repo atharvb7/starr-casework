@@ -1,0 +1,152 @@
+{
+  "FAMILY": {
+    "1.1": {
+      "quote": "Hospitalisation means admission for at least 24 consecutive hours, except day care procedures listed in Annexure II.",
+      "note": "Verify that the claimant was admitted for at least 24 consecutive hours unless the procedure is listed in Annexure II."
+    },
+    "1.3": {
+      "quote": "Sum insured is the maximum amount payable in a policy year.",
+      "note": "Check if the total claim amount exceeds the sum insured limit for the current policy year."
+    },
+    "2.1": {
+      "quote": "In-patient treatment: room rent, nursing, doctor and surgeon fees, OT charges, medicines, implants, consumables and diagnostics incurred during hospitalisation, subject to the limits in Section 4.",
+      "note": "Check that all costs for room rent, nursing, doctor and surgeon fees, OT charges, medicines, implants, consumables and diagnostics incurred during hospitalisation do not exceed the limits set out in Section 4."
+    },
+    "3.1": {
+      "quote": "Initial waiting period. Expenses for any illness contracted within 30 days of the first policy start date are not payable. This does not apply to accidents.",
+      "note": "Claims for illnesses occurring within thirty days of your policy's start date will be denied unless they result from an accident."
+    },
+    "3.2": {
+      "quote": "Specific waiting period. Treatment of cataract, inguinal hernia, knee replacement, hysterectomy and kidney stones is payable only after 24 months of continuous coverage from the first policy start date.",
+      "note": "Claims for cataracts, inguinal hernias, knee replacements, hysterectomies, and kidney stones are payable only after 24 months of continuous coverage from the first policy start date."
+    },
+    "4.1": {
+      "quote": "Room rent limit. Room rent is payable up to INR 6,000 per day for a normal room and INR 12,000 per day for ICU.",
+      "note": "Verify that the claimed daily room rent does not exceed INR 6,000 for a normal room or INR 12,000 for an ICU."
+    },
+    "4.2": {
+      "quote": "Proportionate deduction. If the insured stays in a room with rent above the limit in 4.1, room rent is paid up to the limit, and nursing charges, doctor visit charges, surgeon fees, anaesthetist fees and OT charges are paid in the same proportion as the room rent limit bears to the room rent actually charged. Pharmacy, implants, consumables and diagnostics are not reduced.",
+      "note": "Scale only nursing, doctor visits, surgeon, anaesthetist and OT fees when rent exceeds the cap. Leave pharmacy, implants, consumables and diagnostics unchanged."
+    },
+    "4.3": {
+      "quote": "Cataract sub-limit. Cataract surgery is paid up to INR 35,000 per eye, inclusive of all charges, after other deductions.",
+      "note": "Verify that the claim for cataract surgery does not exceed INR 35,000 per eye after deducting applicable amounts."
+    },
+    "5.1": {
+      "quote": "Non-payable items. The following are not payable: admission kit, toiletries, attendant charges, documentation charges, gloves, diet charges for attendant, telephone charges, cosmetic charges.",
+      "note": "Under this clause, you must verify that the claim does not include any non-payable items such as admission kits, toiletries, attendant charges, documentation fees, gloves, diet charges for attendants, or telephone and cosmetic charges."
+    },
+    "5.2": {
+      "quote": "Cosmetic treatment, self-inflicted injury and treatment outside India are excluded.",
+      "note": "Check that the claim does not involve cosmetic treatment, self-inflicted injury, or medical care received outside of India."
+    },
+    "6.1": {
+      "quote": "No co-payment applies.",
+      "note": "There is no base co-pay. Check the separate admission-year network amendment and any exclusions."
+    },
+    "7.4": {
+      "quote": "Fraud and misrepresentation. Claims supported by duplicate, altered or inconsistent documents will be investigated and may be denied.",
+      "note": "Check if the supporting documents are duplicated, altered, or inconsistent."
+    }
+  },
+  "SENIOR": {
+    "1.1": {
+      "quote": "Hospitalisation means admission for at least 24 consecutive hours, except day care procedures listed in Annexure II.",
+      "note": "Verify that the claimant was admitted for at least 24 consecutive hours unless the procedure is listed in Annexure II."
+    },
+    "1.3": {
+      "quote": "Sum insured is the maximum amount payable in a policy year.",
+      "note": "Check if the total claim amount exceeds the sum insured limit for the current policy year."
+    },
+    "2.1": {
+      "quote": "In-patient treatment: room rent, nursing, doctor and surgeon fees, OT charges, medicines, implants, consumables and diagnostics incurred during hospitalisation, subject to the limits in Section 4.",
+      "note": "Check that all costs for room rent, nursing, doctor and surgeon fees, OT charges, medicines, implants, consumables and diagnostics incurred during hospitalisation do not exceed the limits set out in Section 4."
+    },
+    "3.1": {
+      "quote": "Initial waiting period. Expenses for any illness contracted within 30 days of the first policy start date are not payable. This does not apply to accidents.",
+      "note": "Claims for illnesses occurring within thirty days of your policy's start date will be denied unless they result from an accident."
+    },
+    "3.2": {
+      "quote": "Specific waiting period. Treatment of cataract, inguinal hernia, knee replacement, hysterectomy and kidney stones is payable only after 24 months of continuous coverage from the first policy start date.",
+      "note": "Claims for cataracts, inguinal hernias, knee replacements, hysterectomies, and kidney stones are payable only after 24 months of continuous coverage from the first policy start date."
+    },
+    "4.1": {
+      "quote": "Room rent limit. Room rent is payable up to INR 5,000 per day for a normal room and INR 10,000 per day for ICU.",
+      "note": "Verify that the claimed daily room rent does not exceed INR 5,000 for a normal room or INR 10,000 for an ICU."
+    },
+    "4.2": {
+      "quote": "Proportionate deduction. If the insured stays in a room with rent above the limit in 4.1, room rent is paid up to the limit, and nursing charges, doctor visit charges, surgeon fees, anaesthetist fees and OT charges are paid in the same proportion as the room rent limit bears to the room rent actually charged. Pharmacy, implants, consumables and diagnostics are not reduced.",
+      "note": "Scale only nursing, doctor visits, surgeon, anaesthetist and OT fees when rent exceeds the cap. Leave pharmacy, implants, consumables and diagnostics unchanged."
+    },
+    "4.3": {
+      "quote": "Cataract sub-limit. Cataract surgery is paid up to INR 30,000 per eye, inclusive of all charges, after other deductions.",
+      "note": "Verify that the claim for cataract surgery does not exceed INR 30,000 per eye after deducting applicable amounts."
+    },
+    "5.1": {
+      "quote": "Non-payable items. The following are not payable: admission kit, toiletries, attendant charges, documentation charges, gloves, diet charges for attendant, telephone charges, cosmetic charges.",
+      "note": "Under this clause, you must verify that the claim does not include any non-payable items such as admission kits, toiletries, attendant charges, documentation fees, gloves, diet charges for attendants, or telephone and cosmetic charges."
+    },
+    "5.2": {
+      "quote": "Cosmetic treatment, self-inflicted injury and treatment outside India are excluded.",
+      "note": "Check that the claim does not involve cosmetic treatment, self-inflicted injury, or medical care received outside of India."
+    },
+    "6.1": {
+      "quote": "A co-payment of 20% applies to every admissible claim, after all other deductions and sub-limits.",
+      "note": "Verify that the claim is admissible before applying the twenty percent co-payment after deducting any applicable limits."
+    },
+    "7.4": {
+      "quote": "Fraud and misrepresentation. Claims supported by duplicate, altered or inconsistent documents will be investigated and may be denied.",
+      "note": "Check if the supporting documents are duplicated, altered, or inconsistent."
+    }
+  },
+  "SMART": {
+    "1.1": {
+      "quote": "Hospitalisation means admission for at least 24 consecutive hours, except day care procedures listed in Annexure II.",
+      "note": "Verify that the claimant was admitted for at least 24 consecutive hours unless the procedure is listed in Annexure II."
+    },
+    "1.3": {
+      "quote": "Sum insured is the maximum amount payable in a policy year.",
+      "note": "Check if the total claim amount exceeds the sum insured limit for the current policy year."
+    },
+    "2.1": {
+      "quote": "In-patient treatment: room rent, nursing, doctor and surgeon fees, OT charges, medicines, implants, consumables and diagnostics incurred during hospitalisation, subject to the limits in Section 4.",
+      "note": "Check that all costs for room rent, nursing, doctor and surgeon fees, OT charges, medicines, implants, consumables and diagnostics incurred during hospitalisation do not exceed the limits set out in Section 4."
+    },
+    "3.1": {
+      "quote": "Initial waiting period. Expenses for any illness contracted within 30 days of the first policy start date are not payable. This does not apply to accidents.",
+      "note": "Claims for illnesses occurring within thirty days of your policy's start date will be denied unless they result from an accident."
+    },
+    "3.2": {
+      "quote": "Specific waiting period. Treatment of cataract, inguinal hernia, knee replacement, hysterectomy and kidney stones is payable only after 24 months of continuous coverage from the first policy start date.",
+      "note": "Claims for cataracts, inguinal hernias, knee replacements, hysterectomies, and kidney stones are payable only after 24 months of continuous coverage from the first policy start date."
+    },
+    "4.1": {
+      "quote": "Room rent limit. Room rent is payable up to 1% of the sum insured per day for a normal room and 2% of the sum insured per day for ICU.",
+      "note": "Check that the claimed daily room rent does not exceed 1% of the sum insured for a normal room or 2% for an ICU."
+    },
+    "4.2": {
+      "quote": "Proportionate deduction. If the insured stays in a room with rent above the limit in 4.1, room rent is paid up to the limit, and nursing charges, doctor visit charges, surgeon fees, anaesthetist fees and OT charges are paid in the same proportion as the room rent limit bears to the room rent actually charged. Pharmacy, implants, consumables and diagnostics are not reduced.",
+      "note": "Scale only nursing, doctor visits, surgeon, anaesthetist and OT fees when rent exceeds the cap. Leave pharmacy, implants, consumables and diagnostics unchanged."
+    },
+    "4.3": {
+      "quote": "Cataract sub-limit. Cataract surgery is paid up to INR 40,000 per eye, inclusive of all charges, after other deductions.",
+      "note": "Check that the claim for cataract surgery does not exceed INR 40,000 per eye after deducting applicable amounts."
+    },
+    "5.1": {
+      "quote": "Non-payable items. The following are not payable: admission kit, toiletries, attendant charges, documentation charges, gloves, diet charges for attendant, telephone charges, cosmetic charges.",
+      "note": "Under this clause, you must verify that the claim does not include any non-payable items such as admission kits, toiletries, attendant charges, documentation fees, gloves, diet charges for attendants, or telephone and cosmetic charges."
+    },
+    "5.2": {
+      "quote": "Cosmetic treatment, self-inflicted injury and treatment outside India are excluded.",
+      "note": "Check that the claim does not involve cosmetic treatment, self-inflicted injury, or medical care received outside of India."
+    },
+    "6.1": {
+      "quote": "A co-payment of 10% applies when the insured person is aged 61 or above at admission, after all other deductions and sub-limits.",
+      "note": "Verify that the insured was 61 years old or older at the time of admission to apply the 10% co-payment after deducting other limits."
+    },
+    "7.4": {
+      "quote": "Fraud and misrepresentation. Claims supported by duplicate, altered or inconsistent documents will be investigated and may be denied.",
+      "note": "Check if the supporting documents are duplicated, altered, or inconsistent."
+    }
+  }
+}
