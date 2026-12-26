@@ -439,7 +439,10 @@ library = json.loads(Path("models/clauses.json").read_text())
 
 @app.get("/api/cases/{key}/policy")
 def policy(key: str):
-    j = retrieve(key)
+    return citations(retrieve(key))
+
+
+def citations(j):
     if not j.get("analysis"):
         raise HTTPException(409, "No recommendation available")
     a = j["analysis"]
@@ -464,8 +467,40 @@ class Question(BaseModel):
 @app.post("/api/cases/{key}/ask")
 def chat(key: str, body: Question):
     j = retrieve(key)
-    data = policy(key)
+    data = citations(j)
     a = j["analysis"]
+    query = body.question.lower()
+    # Computed quantities are facts. Never let text retrieval or a model replace them.
+    r = a["result"]
+    f = r["fields"]
+    invoice = j["claim"]["sources"]["total_billed"] + 1
+    if re.search(
+        r"\b(payable|paid|payout|pay|payment|reimburse\w*)\b", query
+    ) and not re.search(r"non[ -]?payable|excluded", query):
+        answer = [
+            f"[Rules] {r['decision'].capitalize()} · proposed ₹{r['payable_amount']:,}",
+            f"[P{invoice}] Billed ₹{f['total_billed']:,}",
+            f"[Rules] Allowed ₹{a['base']:,} · after limits ₹{a['limited']:,} · co-pay {a['share']}%",
+            a["reason"],
+        ]
+        if j.get("final"):
+            answer.insert(
+                0,
+                f"[Audit] Officer recorded {j['final']['decision']} · ₹{j['final']['amount']:,}",
+            )
+        return dict(method="Calculation evidence", answer="\n".join(answer))
+    if re.search(r"room|proportion", query) and re.search(
+        "exempt|protected|unaffected|not reduced|excluded", query
+    ):
+        return dict(
+            method="Policy evidence",
+            answer="[§4.2] " + library[j["policy"]["Plan"]]["4.2"]["quote"],
+        )
+    if re.search(r"why.*(query|flag|review)|fraud|mismatch|inconsistent", query):
+        return dict(
+            method="Review evidence",
+            answer=f"[P{invoice}] Invoice ₹{f['total_billed']:,} · line sum ₹{sum(v for _, v in j['claim']['items']):,}\n[Rules] {a['reason']}",
+        )
     sources = {f"P{i + 1}": p["text"][:3200] for i, p in enumerate(j["pages"])}
     sources.update({"§" + k: v["quote"] + " " + v["note"] for k, v in data.items()})
     sources["Rules"] = (
@@ -476,7 +511,7 @@ def chat(key: str, body: Question):
     )
 
     def score(t):
-        return sum(w in t.lower() for w in terms)
+        return len(terms.intersection(re.findall(r"\w+", t.lower())))
 
     snippets = []
     for k, v in sources.items():

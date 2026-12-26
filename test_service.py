@@ -190,3 +190,22 @@ def test_inconsistent_actions(client, body):
         ).status_code
         == 422
     )
+
+
+def test_chat_prioritizes_amount_and_exemptions(client, monkeypatch):
+    monkeypatch.setenv("USE_OLLAMA", "1")
+
+    def fail(*args):
+        raise AssertionError("Financial facts should not be generated")
+
+    monkeypatch.setattr(service, "ask", fail)
+
+    def answer(q):
+        return client.post("/api/cases/demo0/ask", json={"question": q}).json()[
+            "answer"
+        ]
+
+    assert "₹39,000" in answer("What is the payable amount?")
+    assert "₹76,600" in answer("How much is paid?")
+    assert "not reduced" in answer("Which costs are exempt from room rent scaling?")
+    assert "No matching" in answer("What does this say about a space telescope?")
