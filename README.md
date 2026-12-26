@@ -2,7 +2,8 @@
 
 [Open the officer desk](https://starr-casework.vercel.app) · [Live API health](https://starr-casework.vercel.app/api/health) · [Architecture and pilot](docs/ROLLOUT.md) · [Research and data audit](docs/RESEARCH.md) · [Changelog](CHANGELOG.md) · [CI](https://github.com/atharvb7/starr-casework/actions)
 
-**India AI Open 2026 · Forward Deployed Engineer · Scale**  
+**India AI Open 2026 · Forward Deployed Engineer · Scale**
+
 An officer can trace every proposed rupee to a bill line, check the source page and policy wording, then record a reasoned decision. All public examples are fictional. **Use only synthetic data.**
 
 ![Casework showing the review queue, itemised payment and the source invoice](docs/workbench.png)
@@ -51,7 +52,7 @@ The evaluator processed **all 60 claims** in index order. Only the first 20 have
 | Discharge, billed total F1 | 0.95 each |
 | Earlier admissions changed by M7 | 0/60 |
 
-**Decision ambiguity.** Six gold approvals pay 98.46–99.78% of the bill. The public demo uses an inferred 98% threshold to match this convention. This is a calibration choice, not an insurer term. `STRICT_DECISIONS=1` requires payment in full for approval as the prose specifies. Both modes produce identical money. Query has priority over a positive or zero provisional amount. Obtain written label guidance before a pilot.
+**Decision ambiguity.** Six gold approvals pay 98.46–99.78% of the bill. The default keeps the inferred 98% threshold for admissions before 2027 only. From 1 January 2027 a positive payment below the bill is partial, including small exclusions. This is a calibration choice, not an insurer term. `STRICT_DECISIONS=1` requires payment in full for approval on all dates as the prose specifies. `STRICT_DECISIONS=0` forces the legacy label on all dates. All modes produce identical money. Query has priority over a positive or zero provisional amount. Obtain written label guidance before a pilot.
 
 **Two field disagreements remain.** CLM008 shows ₹97,250 while the lines and gold show ₹57,250. CLM016 shows admission on 16 October and discharge on 14 October, two days earlier. Gold expects 17 October. Both are queries. The hook preserves observed fields. Each field contributes one predicted and one target slot. A wrong value is one false positive and one false negative.
 

@@ -21,7 +21,7 @@ def rupees(n):
     return int(D(n).quantize(D("1"), rounding=ROUND_HALF_UP))
 
 
-def adjudicate(c, p, network, legacy=False, strict=False):
+def adjudicate(c, p, network, legacy=False, strict=None):
     f = c["fields"]
     try:
         a = date.fromisoformat(f["admission_date"])
@@ -146,7 +146,9 @@ def adjudicate(c, p, network, legacy=False, strict=False):
                 f" · 6.1/M7 {pct}% share" if extra else f" · 6.1 {pct}% share"
             )
     # Gold compatibility is an output-label convention, never an amount adjustment.
-    threshold = 100 if strict else 98
+    # Keep previously queued claims stable. New admits follow the literal hook definition.
+    full_only = modern if strict is None else strict
+    threshold = 100 if full_only else 98
     decision = (
         "query"
         if flags or hold

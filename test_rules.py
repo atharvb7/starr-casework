@@ -155,3 +155,12 @@ def test_repeated_document_and_identity_conflict():
     c = extract(pages + [pages[0]], p)
     assert c["flags"] == ["name_age_mismatch"] and c["copies"] == 1
     assert adjudicate(c, p, net)["result"]["payable_amount"] == 39000
+
+
+@pytest.mark.parametrize(
+    "start,label", [("2026-12-31", "approve"), ("2027-01-01", "partial")]
+)
+def test_small_deduction_label(start, label):
+    c, p = case(day=start, items=[("Pharmacy", 49500), ("Gloves", 500)])
+    result = adjudicate(c, p, True)["result"]
+    assert result["decision"] == label and result["payable_amount"] == 49500

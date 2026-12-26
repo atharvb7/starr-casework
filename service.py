@@ -95,7 +95,10 @@ def decide(j):
     c = j["claim"]
     j["local_vision"] = not CLOUD and os.getenv("USE_OLLAMA") == "1"
     j["analysis"] = adjudicate(
-        c, j["policy"], j["network"], strict=os.getenv("STRICT_DECISIONS") == "1"
+        c,
+        j["policy"],
+        j["network"],
+        strict={"1": True, "0": False}.get(os.getenv("STRICT_DECISIONS")),
     )
     if j["analysis"]["version"] == "2027.1":
         j["previous"] = adjudicate(c, j["policy"], j["network"], legacy=True)["result"][
