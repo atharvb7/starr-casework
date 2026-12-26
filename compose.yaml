@@ -1,0 +1,28 @@
+services:
+  workbench:
+    build: .
+    restart: unless-stopped
+    ports: ["127.0.0.1:8277:8000"]
+    environment:
+      CORE_USER: ${CORE_USER:?Set sandbox username}
+      CORE_PASSWORD: ${CORE_PASSWORD:?Set sandbox password}
+      CORE_URL: ${CORE_URL:-https://d1zpa9eaxy19y4.cloudfront.net/core}
+      ENABLE_EVAL: ${ENABLE_EVAL:-0}
+      FILE_HOSTS: ${FILE_HOSTS:-}
+      STRICT_DECISIONS: ${STRICT_DECISIONS:-0}
+      USE_OLLAMA: ${USE_OLLAMA:-0}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      MODEL: ${MODEL:-qwen3.5:4b}
+    volumes: ["claims:/srv/casework/data"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["model"]
+    volumes: ["weights:/root/.ollama"]
+volumes:
+  claims:
+  weights:
